@@ -1,0 +1,8 @@
+{
+  "gemini.mcp.servers": [
+    {
+      "name": "camera-mcp",
+      "url": "https://guzzler-apprehend-implicate.ngrok-free.dev"
+    }
+  ]
+}

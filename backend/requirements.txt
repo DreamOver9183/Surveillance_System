@@ -1,0 +1,11 @@
+fastapi==0.116.1
+uvicorn[standard]==0.35.0
+sqlalchemy==2.0.43
+psycopg[binary]==3.2.9
+pydantic==2.11.7
+opencv-python-headless==4.11.0.86
+torch==2.5.1+cpu
+torchvision==0.20.1+cpu
+ultralytics==8.3.39
+mcp>=1.27.0
+httpx>=0.28.1

@@ -1,0 +1,63 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: week6-db
+    environment:
+      POSTGRES_DB: building_monitor
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d building_monitor"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+    container_name: week6-backend
+    environment:
+      CAMERA_RTSP_URL: rtsp://host.docker.internal:554/live
+      CAMERA_STREAM_FPS: 30
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/building_monitor
+      FACE_DETECTION_FPS: 5
+      PUBLIC_API_BASE_URL: http://localhost:8000
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: http://localhost:8000
+    container_name: week6-frontend
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+
+  agent:
+    profiles:
+      - agent
+    build:
+      context: .
+      dockerfile: camera_agent/Dockerfile
+    container_name: week6-agent
+    environment:
+      AGENT_MODEL: gemini-3.1-flash-lite
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY}
+      MCP_SERVER_URL: http://backend:8000/mcp
+    depends_on:
+      - backend
+    ports:
+      - "8501:8501"
+
+volumes:
+  postgres_data:

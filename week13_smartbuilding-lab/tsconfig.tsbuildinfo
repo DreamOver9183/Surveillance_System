@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/types.ts","./src/components/buildingmodel.tsx","./src/components/floorsidebar.tsx","./src/components/propertypanel.tsx","./src/components/viewcontrols.tsx","./src/store/viewstore.ts"],"version":"5.9.3"}
