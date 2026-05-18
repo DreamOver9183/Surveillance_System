@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Building3DPreview from "./components/Building3DPreview.jsx";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
 
@@ -419,6 +420,12 @@ export default function App() {
           </div>
         </div>
       </section>
+
+      <Building3DPreview
+        devices={devices}
+        selectedDevice={monitoredDevice}
+        snapshotUrl={monitoredDevice ? buildDeviceSnapshotUrl(monitoredDevice.id) : ""}
+      />
 
       <main className="content-grid">
         <section className="panel form-panel">
