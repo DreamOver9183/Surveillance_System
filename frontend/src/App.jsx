@@ -40,6 +40,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");
+  const [selectedFloor, setSelectedFloor] = useState("F15");
   const [cameraStatus, setCameraStatus] = useState("尚未啟用監看畫面");
   const [cameraError, setCameraError] = useState("");
   const [previewEnabled, setPreviewEnabled] = useState(false);
@@ -425,6 +426,8 @@ export default function App() {
         devices={devices}
         selectedDevice={monitoredDevice}
         snapshotUrl={monitoredDevice ? buildDeviceSnapshotUrl(monitoredDevice.id) : ""}
+        selectedFloor={selectedFloor}
+        onFloorSelect={setSelectedFloor}
       />
 
       <main className="content-grid">

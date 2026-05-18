@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { buildCameraCards, buildFloorLabels, buildViewModes } from "./Building3DData.jsx";
 
 function ModeButton({ active, children, onClick }) {
   return (
@@ -24,15 +25,15 @@ function PreviewRow({ label, value }) {
 export default function Building3DPreview({
   selectedDevice,
   snapshotUrl,
-  onSelectDevice,
+  selectedFloor,
+  onFloorSelect,
   devices,
 }) {
   const [viewMode, setViewMode] = useState("isometric");
 
-  const floorLabels = useMemo(
-    () => ["F15", "F14", "F13", "F12", "F11", "F10", "F9", "F8", "F7", "F6", "F5", "F4", "F3", "F2", "F1"],
-    [],
-  );
+  const floorLabels = useMemo(() => buildFloorLabels(15), []);
+  const viewModes = useMemo(() => buildViewModes(), []);
+  const cameraCards = useMemo(() => buildCameraCards(devices), [devices]);
 
   return (
     <section className="panel building-panel">
@@ -49,15 +50,15 @@ export default function Building3DPreview({
             <div>
               <p className="camera-label">快速視角</p>
               <div className="view-mode-group">
-                <ModeButton active={viewMode === "top"} onClick={() => setViewMode("top")}>
-                  俯視
-                </ModeButton>
-                <ModeButton active={viewMode === "isometric"} onClick={() => setViewMode("isometric")}>
-                  斜視
-                </ModeButton>
-                <ModeButton active={viewMode === "plan"} onClick={() => setViewMode("plan")}>
-                  平面
-                </ModeButton>
+                {viewModes.map((mode) => (
+                  <ModeButton
+                    key={mode.key}
+                    active={viewMode === mode.key}
+                    onClick={() => setViewMode(mode.key)}
+                  >
+                    {mode.label}
+                  </ModeButton>
+                ))}
               </div>
             </div>
             <span className="view-mode-tag">{viewMode === "top" ? "Top View" : viewMode === "plan" ? "Plan View" : "Isometric View"}</span>
@@ -76,8 +77,29 @@ export default function Building3DPreview({
 
           <div className="floor-strip">
             {floorLabels.map((label) => (
-              <button key={label} type="button" className="floor-chip" onClick={() => onSelectDevice?.(label)}>
+              <button
+                key={label}
+                type="button"
+                className={`floor-chip${selectedFloor === label ? " is-active" : ""}`}
+                onClick={() => {
+                  onFloorSelect?.(label);
+                }}
+              >
                 {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="camera-chip-grid">
+            {cameraCards.slice(0, 6).map((camera) => (
+              <button
+                key={camera.id}
+                type="button"
+                className="camera-chip"
+                onClick={() => onSelectDevice?.(camera.id)}
+              >
+                <span>{camera.name}</span>
+                <small>{camera.floorLabel}</small>
               </button>
             ))}
           </div>
@@ -92,6 +114,7 @@ export default function Building3DPreview({
                   {snapshotUrl ? <img className="preview-image" src={snapshotUrl} alt={selectedDevice.name} /> : null}
                 </div>
                 <div className="preview-meta">
+                  <PreviewRow label="樓層" value={selectedFloor} />
                   <PreviewRow label="名稱" value={selectedDevice.name} />
                   <PreviewRow label="位置" value={selectedDevice.location} />
                   <PreviewRow label="IP" value={selectedDevice.ip_address} />

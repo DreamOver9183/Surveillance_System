@@ -266,6 +266,37 @@ select {
   cursor: pointer;
 }
 
+.floor-chip.is-active {
+  border-color: rgba(116, 151, 255, 0.72);
+  background: rgba(58, 88, 160, 0.28);
+}
+
+.camera-chip-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.camera-chip {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(171, 187, 214, 0.1);
+  background: rgba(20, 26, 36, 0.84);
+  color: #dce5f4;
+  cursor: pointer;
+  text-align: left;
+}
+
+.camera-chip span {
+  font-weight: 700;
+}
+
+.camera-chip small {
+  color: #97a5b9;
+}
+
 .building-sidebar {
   display: grid;
   gap: 16px;
