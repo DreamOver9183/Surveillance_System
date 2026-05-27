@@ -76,7 +76,9 @@ def list_camera_status() -> dict:
 
 
 @mcp.tool()
-def get_camera_info(device_id: int | None = None, device_name: str | None = None) -> dict:
+def get_camera_info(
+    device_id: int | None = None, device_name: str | None = None
+) -> dict:
     """Get the current runtime status for one camera by id or name."""
     return get_camera_info_payload(
         stream_service,
@@ -130,8 +132,11 @@ def delete_camera(device_id: int | None = None, device_name: str | None = None) 
 def get_face_detection_summary() -> dict:
     """Get face-detection status and face counts for each camera."""
     return get_face_detection_summary_payload(stream_service)
+
+
 # Streamable HTTP transport endpoint: POST/GET/DELETE http://localhost:8000/mcp
 app.mount("/mcp", mcp.streamable_http_app())
+
 
 def get_db():
     db = SessionLocal()
@@ -195,7 +200,9 @@ def multipart_stream(device: Device):
     frame_delay = 1 / stream_service.stream_fps
 
     while True:
-        _, _, last_version = stream_service.wait_for_next_frame(last_version, timeout=1.0)
+        _, _, last_version = stream_service.wait_for_next_frame(
+            last_version, timeout=1.0
+        )
         payload = stream_service.render_jpeg(device.name, device.id)
         yield (
             b"--frame\r\n"
@@ -335,7 +342,7 @@ def custom_swagger_ui() -> HTMLResponse:
           </div>
         </section>
         <section class="endpoint-list">
-          {''.join(endpoint_cards)}
+          {"".join(endpoint_cards)}
         </section>
         <section class="schema-box">
           <h2>OpenAPI 路徑摘要</h2>
@@ -418,7 +425,9 @@ async def mcp_json_rpc_bridge(request: Request):
     try:
         payload: dict[str, Any] = await request.json()
     except Exception:
-        return JSONResponse(_jsonrpc_error(None, -32700, "Parse error"), status_code=400)
+        return JSONResponse(
+            _jsonrpc_error(None, -32700, "Parse error"), status_code=400
+        )
 
     request_id = payload.get("id")
     method = payload.get("method")
@@ -449,21 +458,28 @@ async def mcp_json_rpc_bridge(request: Request):
             try:
                 tool_name = str(params.get("name", ""))
                 arguments = _parse_tool_arguments(params.get("arguments", {}))
-                return _ok(request_id, _handle_tool_call(tool_name, arguments, stream_service))
+                return _ok(
+                    request_id, _handle_tool_call(tool_name, arguments, stream_service)
+                )
             except KeyError as exc:
                 detail = exc.args[0] if exc.args else str(exc)
                 return _ok(request_id, _tool_error_result(str(detail)))
             except ValueError as exc:
                 return _ok(request_id, _tool_error_result(str(exc)))
             except Exception as exc:  # pragma: no cover - defensive
-                return _ok(request_id, _tool_error_result(f"Tool execution failed: {exc}"))
+                return _ok(
+                    request_id, _tool_error_result(f"Tool execution failed: {exc}")
+                )
 
         return JSONResponse(
             _jsonrpc_error(request_id, -32601, f"Method not found: {method}"),
             status_code=404,
         )
     except Exception as exc:  # pragma: no cover - defensive
-        return JSONResponse(_jsonrpc_error(request_id, -32000, f"Internal error: {exc}"), status_code=500)
+        return JSONResponse(
+            _jsonrpc_error(request_id, -32000, f"Internal error: {exc}"),
+            status_code=500,
+        )
 
 
 @app.get("/api/devices", response_model=list[DeviceRead])
@@ -528,7 +544,9 @@ def update_face_detection_state(
     return FaceDetectionState(device_id=device_id, enabled=payload.enabled)
 
 
-@app.post("/api/devices", response_model=DeviceRead, status_code=status.HTTP_201_CREATED)
+@app.post(
+    "/api/devices", response_model=DeviceRead, status_code=status.HTTP_201_CREATED
+)
 def create_device(payload: DeviceCreate, db: Session = Depends(get_db)):
     device = Device(**payload.model_dump())
     db.add(device)
