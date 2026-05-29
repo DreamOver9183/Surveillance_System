@@ -1,0 +1,4 @@
+## 2024-05-29 - Overly Permissive CORS Configuration
+**Vulnerability:** The FastAPI backend used a universal CORS configuration `allow_origins=["*"]` in `backend/app/main.py`.
+**Learning:** Using `["*"]` for CORS origins allows any website to make cross-origin requests to the API, which can lead to CSRF-like vulnerabilities or unauthorized access to sensitive endpoints if not properly secured by other means. Setting `allow_credentials=True` with `["*"]` is also explicitly forbidden by modern browsers, so it can lead to confusion or errors when trying to pass credentials.
+**Prevention:** Always use a specific list of allowed origins. Use environment variables (e.g., `ALLOWED_ORIGINS`) to configure this per environment (development vs. production) to maintain security without breaking local development.
