@@ -48,9 +48,12 @@ mcp_lifespan = AsyncExitStack()
 
 app = FastAPI(title="多媒體week6作業 API", version="2.0.0", docs_url=None)
 
+allowed_origins_str = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000,http://localhost:8000")
+allowed_origins = [origin.strip() for origin in allowed_origins_str.split(",") if origin.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=allowed_origins,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
