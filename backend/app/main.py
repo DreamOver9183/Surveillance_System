@@ -48,9 +48,13 @@ mcp_lifespan = AsyncExitStack()
 
 app = FastAPI(title="多媒體week6作業 API", version="2.0.0", docs_url=None)
 
+# 🛡️ Security: Parse ALLOWED_ORIGINS from environment variable to prevent overly permissive CORS
+allowed_origins_str = os.environ.get("ALLOWED_ORIGINS", "")
+allowed_origins = [origin.strip() for origin in allowed_origins_str.split(",")] if allowed_origins_str else []
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=allowed_origins,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
