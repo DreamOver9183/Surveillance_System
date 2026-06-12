@@ -1,0 +1,4 @@
+## 2024-06-12 - Remove Hardcoded Database Credentials Fallback
+**Vulnerability:** A hardcoded PostgreSQL credential string (`postgres:postgres`) was used as a fallback for the `DATABASE_URL` configuration in `database.py`. This exposed default credentials in the source code.
+**Learning:** Even default or local development credentials should not be hardcoded in application code. Relying on default fallbacks creates a risk that these defaults might be used unintentionally in other environments, or that the code itself becomes an attack vector by exposing assumed credentials.
+**Prevention:** Configuration secrets and connection strings must be strictly provided via environment variables or secure secret management systems. The application should fail securely (e.g., raise an error on startup) if critical configuration like `DATABASE_URL` is missing, rather than falling back to an insecure default.
