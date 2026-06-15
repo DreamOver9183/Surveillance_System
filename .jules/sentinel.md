@@ -1,0 +1,4 @@
+## 2025-06-15 - Remove hardcoded database credentials
+**Vulnerability:** The backend application had hardcoded PostgreSQL credentials (postgres:postgres) configured as a fallback for the `DATABASE_URL` environment variable. This allows anyone with access to the source code to potentially access the database if it's exposed, and risks accidentally connecting to production/staging with default credentials.
+**Learning:** Default fallbacks for sensitive configuration like database URIs are often added for local development convenience but create a critical security risk by hardcoding secrets into the codebase.
+**Prevention:** Strictly require sensitive configuration (like `DATABASE_URL`) to be provided via environment variables, and fail fast (e.g., raise `ValueError`) if they are missing. Use `.env.example` or documentation to guide local development setup instead of hardcoded fallbacks.
