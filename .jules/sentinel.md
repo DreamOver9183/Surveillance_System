@@ -1,0 +1,4 @@
+## 2024-05-18 - Prevent Hardcoded Fallback Database Credentials
+**Vulnerability:** The database connection configuration (`backend/app/database.py`) had a hardcoded default Postgres connection string containing cleartext username and password `postgres:postgres@localhost...`. Even though it read from an environment variable, using hardcoded local passwords as a fallback can accidentally leak into dev images or encourage local developers to reuse standard insecure credentials.
+**Learning:** Default connections with hardcoded secrets provide unnecessary risk. The app should fail fast and securely when the configuration is missing, rather than implicitly starting on a weak configuration.
+**Prevention:** Strictly enforce environment variables for secrets and data configurations (like `DATABASE_URL`). Add logic to raise errors on missing vars (`if not DATABASE_URL: raise ValueError(...)`).
