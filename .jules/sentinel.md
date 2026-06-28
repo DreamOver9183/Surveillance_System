@@ -1,0 +1,1 @@
+## 2025-02-18 - Remove hardcoded database credentials\n**Vulnerability:** A hardcoded fallback connection string with postgres default credentials was used in `backend/app/database.py`.\n**Learning:** This exposes the credentials in the codebase and fails insecurely.\n**Prevention:** Rely strictly on the `DATABASE_URL` environment variable and raise an exception if it is missing.
