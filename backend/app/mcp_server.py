@@ -4,13 +4,11 @@ import json
 import sys
 from typing import Any
 
-from .camera_mcp import create_camera_payload
-from .camera_mcp import delete_camera_payload
-from .camera_mcp import get_camera_info_payload
-from .camera_mcp import get_face_detection_summary_payload
-from .camera_mcp import list_camera_status_payload
+from .camera_mcp import (create_camera_payload, delete_camera_payload,
+                         get_camera_info_payload,
+                         get_face_detection_summary_payload,
+                         list_camera_status_payload)
 from .streaming import RtspFaceStreamService
-
 
 SERVER_INFO = {"name": "week6-camera-mcp", "version": "0.2.0"}
 DEFAULT_PROTOCOL_VERSION = "2024-11-05"
@@ -79,7 +77,10 @@ def _tool_definitions() -> list[dict[str, Any]]:
                 ],
                 "properties": {
                     "name": {"type": "string"},
-                    "status": {"type": "string", "enum": ["online", "offline", "maintenance"]},
+                    "status": {
+                        "type": "string",
+                        "enum": ["online", "offline", "maintenance"],
+                    },
                     "location": {"type": "string"},
                     "ip_address": {"type": "string"},
                     "mac_address": {"type": "string"},
@@ -126,7 +127,9 @@ def _parse_tool_arguments(arguments: Any) -> dict[str, Any]:
     raise ValueError("Tool arguments must be an object or JSON string")
 
 
-def _handle_tool_call(name: str, arguments: dict[str, Any], stream_service: RtspFaceStreamService) -> dict[str, Any]:
+def _handle_tool_call(
+    name: str, arguments: dict[str, Any], stream_service: RtspFaceStreamService
+) -> dict[str, Any]:
     if name == "list_camera_status":
         return _tool_result(list_camera_status_payload(stream_service))
 
