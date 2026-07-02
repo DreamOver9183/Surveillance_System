@@ -1,45 +1,31 @@
+import html
 import os
+import time
 from contextlib import AsyncExitStack
 from datetime import date
-import html
-import time
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from mcp.server.fastmcp import FastMCP
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from mcp.server.fastmcp import FastMCP
-
-from .camera_mcp import create_camera_payload
-from .camera_mcp import delete_camera_payload
-from .camera_mcp import get_camera_info_payload
-from .camera_mcp import get_face_detection_summary_payload
-from .camera_mcp import list_camera_status_payload
+from .camera_mcp import (create_camera_payload, delete_camera_payload,
+                         get_camera_info_payload,
+                         get_face_detection_summary_payload,
+                         list_camera_status_payload)
 from .database import Base, SessionLocal, engine
-from .mcp_server import (
-    DEFAULT_PROTOCOL_VERSION,
-    SERVER_INFO,
-    _handle_tool_call,
-    _jsonrpc_error,
-    _ok,
-    _parse_tool_arguments,
-    _tool_definitions,
-    _tool_error_result,
-)
+from .mcp_server import (DEFAULT_PROTOCOL_VERSION, SERVER_INFO,
+                         _handle_tool_call, _jsonrpc_error, _ok,
+                         _parse_tool_arguments, _tool_definitions,
+                         _tool_error_result)
 from .models import Device
 from .monitoring import build_camera_summary
-from .schemas import (
-    CameraSummaryResponse,
-    DeviceCreate,
-    DeviceRead,
-    DeviceUpdate,
-    FaceDetectionState,
-    FaceDetectionToggle,
-)
+from .schemas import (CameraSummaryResponse, DeviceCreate, DeviceRead,
+                      DeviceUpdate, FaceDetectionState, FaceDetectionToggle)
 from .streaming import RtspFaceStreamService
 
 PUBLIC_API_BASE_URL = os.getenv("PUBLIC_API_BASE_URL", "http://localhost:8000")
@@ -76,7 +62,9 @@ def list_camera_status() -> dict:
 
 
 @mcp.tool()
-def get_camera_info(device_id: int | None = None, device_name: str | None = None) -> dict:
+def get_camera_info(
+    device_id: int | None = None, device_name: str | None = None
+) -> dict:
     """Get the current runtime status for one camera by id or name."""
     return get_camera_info_payload(
         stream_service,
@@ -130,8 +118,11 @@ def delete_camera(device_id: int | None = None, device_name: str | None = None) 
 def get_face_detection_summary() -> dict:
     """Get face-detection status and face counts for each camera."""
     return get_face_detection_summary_payload(stream_service)
+
+
 # Streamable HTTP transport endpoint: POST/GET/DELETE http://localhost:8000/mcp
 app.mount("/mcp", mcp.streamable_http_app())
+
 
 def get_db():
     db = SessionLocal()
@@ -195,7 +186,9 @@ def multipart_stream(device: Device):
     frame_delay = 1 / stream_service.stream_fps
 
     while True:
-        _, _, last_version = stream_service.wait_for_next_frame(last_version, timeout=1.0)
+        _, _, last_version = stream_service.wait_for_next_frame(
+            last_version, timeout=1.0
+        )
         payload = stream_service.render_jpeg(device.name, device.id)
         yield (
             b"--frame\r\n"
@@ -218,8 +211,7 @@ def custom_swagger_ui() -> HTMLResponse:
             description = operation.get("description") or "No description"
             tags = ", ".join(operation.get("tags", [])) or "-"
             responses = ", ".join(operation.get("responses", {}).keys()) or "-"
-            endpoint_cards.append(
-                f"""
+            endpoint_cards.append(f"""
                 <article class="endpoint-card">
                   <div class="endpoint-head">
                     <span class="method method-{html.escape(method)}">{html.escape(method.upper())}</span>
@@ -232,8 +224,7 @@ def custom_swagger_ui() -> HTMLResponse:
                     <div><dt>Responses</dt><dd>{html.escape(responses)}</dd></div>
                   </dl>
                 </article>
-                """
-            )
+                """)
 
     html_body = f"""
     <!DOCTYPE html>
@@ -418,7 +409,9 @@ async def mcp_json_rpc_bridge(request: Request):
     try:
         payload: dict[str, Any] = await request.json()
     except Exception:
-        return JSONResponse(_jsonrpc_error(None, -32700, "Parse error"), status_code=400)
+        return JSONResponse(
+            _jsonrpc_error(None, -32700, "Parse error"), status_code=400
+        )
 
     request_id = payload.get("id")
     method = payload.get("method")
@@ -449,21 +442,28 @@ async def mcp_json_rpc_bridge(request: Request):
             try:
                 tool_name = str(params.get("name", ""))
                 arguments = _parse_tool_arguments(params.get("arguments", {}))
-                return _ok(request_id, _handle_tool_call(tool_name, arguments, stream_service))
+                return _ok(
+                    request_id, _handle_tool_call(tool_name, arguments, stream_service)
+                )
             except KeyError as exc:
                 detail = exc.args[0] if exc.args else str(exc)
                 return _ok(request_id, _tool_error_result(str(detail)))
             except ValueError as exc:
                 return _ok(request_id, _tool_error_result(str(exc)))
             except Exception as exc:  # pragma: no cover - defensive
-                return _ok(request_id, _tool_error_result(f"Tool execution failed: {exc}"))
+                return _ok(
+                    request_id, _tool_error_result(f"Tool execution failed: {exc}")
+                )
 
         return JSONResponse(
             _jsonrpc_error(request_id, -32601, f"Method not found: {method}"),
             status_code=404,
         )
     except Exception as exc:  # pragma: no cover - defensive
-        return JSONResponse(_jsonrpc_error(request_id, -32000, f"Internal error: {exc}"), status_code=500)
+        return JSONResponse(
+            _jsonrpc_error(request_id, -32000, f"Internal error: {exc}"),
+            status_code=500,
+        )
 
 
 @app.get("/api/devices", response_model=list[DeviceRead])
@@ -528,7 +528,9 @@ def update_face_detection_state(
     return FaceDetectionState(device_id=device_id, enabled=payload.enabled)
 
 
-@app.post("/api/devices", response_model=DeviceRead, status_code=status.HTTP_201_CREATED)
+@app.post(
+    "/api/devices", response_model=DeviceRead, status_code=status.HTTP_201_CREATED
+)
 def create_device(payload: DeviceCreate, db: Session = Depends(get_db)):
     device = Device(**payload.model_dump())
     db.add(device)
