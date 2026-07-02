@@ -119,16 +119,22 @@ def get_camera_info_payload(
             "device": {
                 **_device_payload(device, stream_service),
                 "stream_connected": stream_service.is_connected(),
-                "available": device.status == "online" and stream_service.is_connected(),
-                "face_count": stream_service.latest_face_count()
-                if stream_service.is_detection_enabled(device.id) and stream_service.is_connected()
-                else None,
+                "available": device.status == "online"
+                and stream_service.is_connected(),
+                "face_count": (
+                    stream_service.latest_face_count()
+                    if stream_service.is_detection_enabled(device.id)
+                    and stream_service.is_connected()
+                    else None
+                ),
             },
             "summary": summary,
         }
 
 
-def create_camera_payload(stream_service, camera_data: dict[str, Any]) -> dict[str, Any]:
+def create_camera_payload(
+    stream_service, camera_data: dict[str, Any]
+) -> dict[str, Any]:
     payload = DeviceCreate.model_validate(camera_data)
 
     with SessionLocal() as db:

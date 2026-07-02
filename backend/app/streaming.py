@@ -8,7 +8,6 @@ import cv2
 import numpy as np
 from ultralytics import YOLO
 
-
 DEFAULT_RTSP_URL = "rtsp://localhost:554/live"
 DEFAULT_STREAM_FPS = 30
 DEFAULT_DETECTION_FPS = 5
@@ -20,13 +19,17 @@ DEFAULT_FACE_MODEL_URL = (
 class RtspFaceStreamService:
     def __init__(self):
         self.rtsp_url = os.getenv("CAMERA_RTSP_URL", DEFAULT_RTSP_URL)
-        self.stream_fps = max(1, int(os.getenv("CAMERA_STREAM_FPS", str(DEFAULT_STREAM_FPS))))
+        self.stream_fps = max(
+            1, int(os.getenv("CAMERA_STREAM_FPS", str(DEFAULT_STREAM_FPS)))
+        )
         self.detection_fps = max(
             1, int(os.getenv("FACE_DETECTION_FPS", str(DEFAULT_DETECTION_FPS)))
         )
         self.model_url = os.getenv("YOLO_FACE_MODEL_URL", DEFAULT_FACE_MODEL_URL)
         self.model_path = (
-            Path(__file__).resolve().parent.parent / "models" / Path(self.model_url).name
+            Path(__file__).resolve().parent.parent
+            / "models"
+            / Path(self.model_url).name
         )
 
         self._frame = self._placeholder_frame("Waiting for RTSP stream")
@@ -72,7 +75,9 @@ class RtspFaceStreamService:
         timeout: float = 1.0,
     ) -> tuple[np.ndarray, list[tuple[int, int, int, int, float]], int]:
         with self._condition:
-            self._condition.wait_for(lambda: self._version > last_version, timeout=timeout)
+            self._condition.wait_for(
+                lambda: self._version > last_version, timeout=timeout
+            )
             return self._frame.copy(), list(self._detections), self._version
 
     def latest_frame(self) -> tuple[np.ndarray, list[tuple[int, int, int, int, float]]]:
@@ -91,10 +96,14 @@ class RtspFaceStreamService:
             detections=detections,
             detection_enabled=self.is_detection_enabled(device_id),
         )
-        success, encoded = cv2.imencode(".jpg", rendered, [cv2.IMWRITE_JPEG_QUALITY, 82])
+        success, encoded = cv2.imencode(
+            ".jpg", rendered, [cv2.IMWRITE_JPEG_QUALITY, 82]
+        )
         if not success:
             fallback = self._placeholder_frame("JPEG encoding failed")
-            success, encoded = cv2.imencode(".jpg", fallback, [cv2.IMWRITE_JPEG_QUALITY, 82])
+            success, encoded = cv2.imencode(
+                ".jpg", fallback, [cv2.IMWRITE_JPEG_QUALITY, 82]
+            )
             if not success:
                 raise RuntimeError("Unable to encode frame as JPEG")
         return encoded.tobytes()
@@ -152,9 +161,13 @@ class RtspFaceStreamService:
             )
             time.sleep(1)
 
-    def _detect_faces(self, frame: np.ndarray) -> list[tuple[int, int, int, int, float]]:
+    def _detect_faces(
+        self, frame: np.ndarray
+    ) -> list[tuple[int, int, int, int, float]]:
         model = self._get_model()
-        results = model.predict(frame, imgsz=640, conf=0.35, verbose=False, device="cpu")
+        results = model.predict(
+            frame, imgsz=640, conf=0.35, verbose=False, device="cpu"
+        )
         detections: list[tuple[int, int, int, int, float]] = []
         for result in results:
             if result.boxes is None:
