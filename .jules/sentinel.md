@@ -1,0 +1,4 @@
+## 2024-07-10 - Hardcoded Database Credentials in database.py
+**Vulnerability:** The application's database configuration (`backend/app/database.py`) had a hardcoded fallback connection string containing a username and password (`postgresql+psycopg://postgres:postgres@localhost:5432/building_monitor`).
+**Learning:** Hardcoding credentials as a fallback mechanism for environment variables is a common anti-pattern that can lead to sensitive information leakage, especially if the source code is compromised or shared. It also bypasses secure configuration management practices.
+**Prevention:** Always enforce the use of environment variables for sensitive configuration (like database URLs, API keys, and secrets). If a required environment variable is missing, the application should fail fast (e.g., raise a `ValueError`) during startup rather than falling back to an insecure default.
