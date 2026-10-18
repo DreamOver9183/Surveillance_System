@@ -43,6 +43,11 @@ from .schemas import (
 from .streaming import RtspFaceStreamService
 
 PUBLIC_API_BASE_URL = os.getenv("PUBLIC_API_BASE_URL", "http://localhost:8000")
+ALLOWED_ORIGINS = os.getenv(
+    "ALLOWED_ORIGINS",
+    "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8000,http://127.0.0.1:8000",
+).split(",")
+
 stream_service = RtspFaceStreamService()
 mcp_lifespan = AsyncExitStack()
 
@@ -50,8 +55,8 @@ app = FastAPI(title="多媒體week6作業 API", version="2.0.0", docs_url=None)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
