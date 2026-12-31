@@ -52,16 +52,17 @@ test.describe("week6 device monitor", () => {
     const toggleButton = page
       .locator(".camera-actions button")
       .filter({ hasText: /人臉偵測|face detection/i });
-    await toggleButton.first().click();
+    // 點擊返回時 PUT 可能還沒完成，因此輪詢而不是立刻斷言
+    const enabled = async () => {
+      const response = await page.request.get(`${API_URL}/api/devices`);
+      return (await response.json()).find((device) => device.id === 1)?.face_detection_enabled;
+    };
 
-    let response = await page.request.get(`${API_URL}/api/devices`);
-    let devices = await response.json();
-    expect(devices.find((device) => device.id === 1)?.face_detection_enabled).toBeTruthy();
+    await toggleButton.first().click();
+    await expect.poll(enabled).toBe(true);
 
     await toggleButton.first().click();
-    response = await page.request.get(`${API_URL}/api/devices`);
-    devices = await response.json();
-    expect(devices.find((device) => device.id === 1)?.face_detection_enabled).toBeFalsy();
+    await expect.poll(enabled).toBe(false);
   });
 
   test("does not render chat assistant ui", async ({ page }) => {
