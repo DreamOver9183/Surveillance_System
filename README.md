@@ -1,168 +1,202 @@
 # 建築物監視器管理系統
 
-這是一個以 FastAPI + React + PostgreSQL 建構的攝影機監視系統，主要功能包含裝置管理、RTSP 串流監看、人臉偵測切換，以及 MCP 工具入口。專案目前的 MCP 使用方式以本地端連線為主，Gemini CLI 直接連到本機後端的 `/mcp`，不再依賴 ngrok。
+以 FastAPI、React 與 PostgreSQL 建構的攝影機監看系統，在本機以 Docker Compose 執行。
 
-## 功能
+- **監看牆**：所有攝影機的即時縮圖，異常的排在前面；點選後看大畫面、切換人臉偵測、重新連線。
+- **3D 樓層**：在建築模型上查看每台攝影機的狀態，並連結到裝置。
+- **裝置管理**：新增、編輯、刪除攝影機。每台可設定自己的 RTSP 網址，沒填的沿用共用來源。
+- **MCP 與 Agent**：外部工具或 ADK Agent 可用自然語言查詢與管理攝影機。
 
-- FastAPI 後端 API
-- React + Vite 前端
-- PostgreSQL 資料庫
-- Docker Compose 一鍵啟動
-- 後端直接讀取 RTSP，預設來源為 `rtsp://localhost:554/live`
-- 網頁可切換人臉偵測
-- 使用 YOLO face 模型進行人臉偵測
-- 串流畫面保留框線與置信度，文字資訊改顯示在右側資訊區
-- 提供 MCP Server，供外部工具查詢攝影機與偵測摘要
+## 啟動
 
-## 啟動方式
+需要 Docker Desktop。在 repo 根目錄執行：
 
 ```powershell
-cd D:\NUTC_Laptop\1142_laptop\surveillance_system
 docker compose up --build -d
 ```
 
-啟動完成後可開啟：
+| 服務 | 網址 |
+| :-- | :-- |
+| 操作介面 | http://localhost:3000 |
+| API 說明 | http://localhost:8000/docs |
+| MCP | http://localhost:8000/mcp/ |
 
-- 前端：`http://localhost:3000`
-- 後端 API：`http://localhost:8000`
-- Swagger：`http://localhost:8000/docs`
+首次啟動全新的資料庫時會建立範例裝置。資料庫結構在每次啟動時自動升級；從舊版升級前，請先[備份](#備份與還原)。
 
-如需完整重建資料庫，可先執行：
+系統沒有登入功能，所有服務只接受本機連線。
 
-```powershell
-docker compose down -v
-docker compose up --build -d
-```
+## 設定
 
-## 系統流程
+複製 `.env.example` 為 `.env` 後修改，再執行一次啟動指令即可生效。
 
-1. 前端載入裝置清單並顯示在頁面左側。
-2. 使用者選擇攝影機後，前端透過後端 `/api/devices/{id}/stream` 顯示 MJPEG 串流。
-3. 後端從 RTSP 來源讀取影像，並依裝置設定決定是否啟用人臉偵測。
-4. 偵測結果會更新到串流服務，前端右側資訊面板則透過 `/api/ai/camera-summary` 顯示目前的 RTSP、偵測狀態與人臉數量。
+| 變數 | 用途 | 預設值 |
+| :-- | :-- | :-- |
+| `CAMERA_RTSP_URL` | 沒填 RTSP 網址的攝影機共用的來源；設為空字串代表不使用 | `rtsp://host.docker.internal:554/live` |
+| `POSTGRES_USER`、`POSTGRES_PASSWORD` | 資料庫帳密，只在建立全新資料庫時寫入 | `postgres` |
+| `GOOGLE_API_KEY` | ADK Agent 使用的 Gemini 金鑰 | 無 |
 
-## 串流架構
+其他後端設定（偵測頻率、偵測執行緒數、模型網址等）列在 [backend/app/config.py](backend/app/config.py)，可在 `docker-compose.yml` 的 `backend` 以環境變數覆寫。
 
-- RTSP 來源預設為 `rtsp://localhost:554/live`
-- Docker 內 backend 透過 `host.docker.internal:554/live` 讀取主機 RTSP
-- 前端不直接讀 RTSP，而是向 backend 取得影像：
-  - `/api/devices/{id}/stream`
-  - `/api/devices/{id}/snapshot`
-
-## 人臉偵測
-
-- 使用 YOLO face 模型
-- 可由前端按鈕開啟或關閉
-- 偵測時只在影像上繪製框線與置信度
-- 監看裝置的名稱、RTSP、偵測狀態與 Faces 數量顯示在右側資訊區
-
-## MCP Server
-
-- MCP 入口掛在 `/mcp`
-- 另外保留 `/api/mcp` 作為 JSON-RPC 相容橋接
-- 現有工具：
-  - `list_camera_status`
-  - `get_camera_info`
-  - `create_camera`
-  - `delete_camera`
-  - `get_face_detection_summary`
-- 工具資料來源來自資料庫與串流服務的即時摘要
-- Gemini CLI 的本機設定檔目前指向 `http://localhost:8000/mcp/`，可直接讀取本地端 MCP
+RTSP 網址可以包含帳密。密碼會存進資料庫，但在介面、API、MCP 與日誌中一律顯示為 `***`。
 
 ## ADK Agent
 
-本專案另外提供一個 ADK Agent，用來透過自然語言操作攝影機管理功能。
+用自然語言查詢、建立與刪除攝影機。先在 `.env` 填入 `GOOGLE_API_KEY`，再擇一啟動。
 
-### 本機測試流程
-
-1. 先啟動本專案的後端與資料庫：
-
-```powershell
-docker compose up --build -d
-```
-
-2. 建立 Python 3.11 虛擬環境並安裝 ADK：
-
-```powershell
-cd camera_agent
-uv venv .venv --python 3.11
-uv pip install -r requirements.txt
-```
-
-3. 複製 `camera_agent/.env.example` 為 `.env`，並填入 `GOOGLE_API_KEY`。
-
-4. 啟動 ADK Web：
-
-```powershell
-adk web camera_agent
-```
-
-如果想把 Agent 也放進 Docker Compose，請先設定根目錄的 `GOOGLE_API_KEY`，再用：
+以 Docker 執行：
 
 ```powershell
 docker compose --profile agent up --build -d
 ```
 
-Agent Web UI 預設會開在 `http://localhost:8501`。
-
-### Agent 行為
-
-- 只處理攝影機管理相關需求
-- 可查詢攝影機清單、指定攝影機狀態、建立攝影機、刪除攝影機
-- 會連到本專案的 MCP server (`/mcp`)
-- 使用 Gemini 3.1 Flash-Lite，API key 透過環境變數提供
-
-## week13 Smart Building IFC 3D Viewer
-
-另外在 [week13_smartbuilding-lab](week13_smartbuilding-lab) 目錄中，已建立一個以 React + Three.js（R3F）實作的單頁 3D 檢視器，載入 `smart_building.glb` 與 `metadata.json`，提供樓層隔離、牆面顯示模式切換、攝影機點選與屬性面板。
-
-### 快速啟動
-
-1. 產生 `public/smart_building.glb` 與 `public/metadata.json`（一次性）
+或在本機執行，需要 Python 3.11 或 3.12。指令都在 repo 根目錄輸入：
 
 ```powershell
-cd D:\NUTC_Laptop\1142_laptop\surveillance_system\week13_smartbuilding-lab
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r tools/requirements.txt
-python tools/convert_ifc.py
+python -m venv camera_agent/.venv
+camera_agent\.venv\Scripts\python -m pip install -r camera_agent/requirements.txt
+camera_agent\.venv\Scripts\adk web --port 8501 camera_agent
 ```
 
-2. 安裝前端依賴並啟動
+兩種方式都開啟 http://localhost:8501。
+
+## MCP
+
+MCP 用戶端請連 `http://localhost:8000/mcp/`，結尾的斜線不可省略。`.gemini/settings.json` 已為 Gemini CLI 設定好。另有 `/api/mcp` 供只會送單次 JSON-RPC 請求的舊用戶端使用。
+
+工具有 `list_camera_status`、`get_camera_info`、`create_camera`、`delete_camera`、`get_face_detection_summary`。
+
+## 架構
+
+```
+瀏覽器 ── nginx :3000 ──(同源 /api)── backend :8000 ── PostgreSQL
+                                        ├ api/                 REST 路由
+Agent ────────────(/mcp/)───────────────┤ mcp_app.py           MCP 工具
+                                        ├ services/devices.py  裝置的商業邏輯，REST 與 MCP 共用
+                                        └ streaming/           擷取、偵測、編碼
+```
+
+- 同一個 RTSP 網址只連線一次，由所有使用它的攝影機共用；每個影格只編碼一次，由所有觀看者共用。
+- 人臉偵測在獨立執行緒執行，出錯或變慢都不影響影像。
+- 監看牆以每秒一張的縮圖更新，只有放大的那台使用 MJPEG。瀏覽器對同一網站最多開 6 條連線，多格 MJPEG 會讓整個介面卡住。
+- 影格與偵測狀態存在記憶體，因此後端只能以單一程序執行；重啟後人臉偵測會回到關閉。
+
+| 路徑 | 內容 |
+| :-- | :-- |
+| `backend/app/` | API、MCP、串流與資料庫遷移 |
+| `frontend/src/` | 操作介面；3D 樓層在 `features/building/` |
+| `camera_agent/` | ADK Agent |
+| `week13_smartbuilding-lab/` | IFC 原始檔與轉檔工具，用法見該資料夾的 README |
+| `e2e/`、`scripts/` | 測試用 RTSP 伺服器與整合檢查 |
+
+## 效能
+
+backend 程序的 CPU 用量（100% 代表用滿 1 個核心）。以記憶體產生 1280×720、30 fps 的影像，不含 RTSP 解碼：
+
+| 觀看者 | 人臉偵測 | 重構前 CPU | 重構後 CPU | 重構前 fps | 重構後 fps |
+| :-- | :-- | --: | --: | --: | --: |
+| 0 | 關 | 4% | 2% | – | – |
+| 1 | 關 | 17% | 12% | 24.8 | 30.0 |
+| 4 | 關 | 67% | 14% | 約 24 | 30.0 |
+| 8 | 關 | 128% | 16% | 約 24 | 30.0 |
+| 1 | 開 | 303% | 84% | 20.2 | 30.0 |
+
+每台攝影機使用自己的 RTSP 網址時，會多出解碼成本（1280×720、30 fps 的 H.264）：
+
+| 攝影機 | CPU | 最慢一路 |
+| --: | --: | --: |
+| 1 | 16% | 30.0 fps |
+| 8 | 162% | 30.0 fps |
+| 15 | 370% | 29.9 fps |
+
+以上在同一台 12 核電腦的 Docker Desktop 量測，每次會有些微差異。RTSP 影像來自測試伺服器，尚未以真實攝影機驗證。
+
+## 維護
+
+### 備份與還原
+
+備份到目前資料夾的 `backup.dump`：
 
 ```powershell
-npm install
-npm run dev
+docker compose exec db pg_dump -U postgres -d building_monitor -Fc -f /tmp/backup.dump
+docker compose cp db:/tmp/backup.dump backup.dump
 ```
 
-3. 開啟終端機顯示的網址（通常是 `http://localhost:5173`，若埠被占用會自動改成其他可用埠）
+還原會以備份內容**取代**目前的裝置資料：
 
-### 目前亮點
+```powershell
+docker compose stop backend
+docker compose cp backup.dump db:/tmp/backup.dump
+docker compose exec db pg_restore -U postgres -d building_monitor --clean --if-exists /tmp/backup.dump
+docker compose start backend
+```
 
-- 使用 `fetch('/metadata.json')` + `Suspense`，確保資料就緒後再渲染場景。
-- `useGLTF('/smart_building.glb')` 載入模型，並處理 IFC Z-up 與 three.js Y-up 差異。
-- 左側樓層列表以 `storeys.elevation` 數值排序（由高到低），可做隔離/還原顯示。
-- 右下角可切換牆面模式：`Solid` / `Translucent` / `Wireframe`（只影響牆面）。
-- 點選攝影機可開啟屬性面板，顯示 `CameraID`、`Floor`、`Model`、`IPAddress`、`RTSPUrl`、`Resolution`、`InstallLocation`。
-- 點空白處或非攝影機會清除選取並關閉面板；選中攝影機有 emissive 高亮。
+備份檔含有 RTSP 密碼，請妥善保管。`docker compose down -v` 會刪除所有資料。
 
-## 主要檔案
+### 更改既有資料庫的密碼
 
-- 後端串流核心：`backend/app/streaming.py`
-- 後端監控摘要：`backend/app/monitoring.py`
-- 後端 API 與 MCP 入口：`backend/app/main.py`
-- MCP 工具實作：`backend/app/mcp_server.py`
-- 前端畫面：`frontend/src/App.jsx`
-- 前端樣式：`frontend/src/styles.css`
-- week13 3D 檢視器：`week13_smartbuilding-lab/src/App.tsx`
-- week13 3D 模型元件：`week13_smartbuilding-lab/src/components/BuildingModel.tsx`
-- week13 樓層側欄：`week13_smartbuilding-lab/src/components/FloorSidebar.tsx`
-- week13 屬性面板：`week13_smartbuilding-lab/src/components/PropertyPanel.tsx`
-- week13 牆面控制：`week13_smartbuilding-lab/src/components/ViewControls.tsx`
-- Docker 設定：`docker-compose.yml`
+只改 `.env` 不會更改既有資料庫的密碼，後端會因此連不上。請先在資料庫內修改，並依提示輸入新密碼：
 
-## 備註
+```powershell
+docker compose exec db psql -U postgres -d building_monitor -c "\password"
+```
 
-- 若畫面沒有更新，通常需要重新 build Docker image，因為前端是由 nginx 提供靜態檔案。
-- 若資料庫 volume 與 PostgreSQL 版本不相容，可先用 `docker compose down -v` 清除後再重建。
-- week13 專案目前已轉出 GLB 與 metadata，若要重新生成，請重新執行 `week13_smartbuilding-lab/tools/convert_ifc.py`。
+接著把 `.env` 的 `POSTGRES_PASSWORD` 改成相同的值，再套用：
+
+```powershell
+docker compose up -d
+```
+
+### 離線環境的人臉模型
+
+第一次開啟人臉偵測時會下載模型，之後保存在 volume。無法連網時，請在其他電腦下載 [yolov8n-face.pt](https://github.com/YapaLab/yolo-face/releases/download/1.0.0/yolov8n-face.pt)，再放進容器：
+
+```powershell
+docker compose cp yolov8n-face.pt backend:/app/models/yolov8n-face.pt
+```
+
+檔案會驗證 SHA-256，不符時不會載入，並在介面顯示原因。
+
+### 開放給區域網路
+
+系統沒有登入功能，開放後同網段的任何人都能觀看影像、修改與刪除裝置。確定要開放時，把 `docker-compose.yml` 中 `frontend` 的 `"127.0.0.1:3000:80"` 改成 `"3000:80"`，再執行一次啟動指令。其他服務的 port 不需要更改。
+
+### 更新 3D 模型
+
+見 [week13_smartbuilding-lab/README.md](week13_smartbuilding-lab/README.md)。
+
+## 開發與測試
+
+前端開發伺服器會把 `/api` 轉給本機的後端：
+
+```powershell
+npm --prefix frontend ci
+npm --prefix frontend run dev
+```
+
+後端測試使用獨立的暫存資料庫：
+
+```powershell
+docker compose --profile test run --rm --build backend-test pytest -q
+```
+
+端對端測試使用獨立的 `surv-e2e` 環境，內含 15 路測試 RTSP 影像，可與正式環境同時執行：
+
+```powershell
+docker compose -p surv-e2e -f docker-compose.yml -f docker-compose.e2e.yml --profile agent up --build -d --wait
+npm --prefix frontend run test:e2e
+```
+
+第一次執行前，請先在 `frontend` 安裝測試用瀏覽器：`npx playwright install chromium`。
+
+| 指令 | 檢查內容 |
+| :-- | :-- |
+| `python scripts/verify_stack.py` | 串流、關閉流程、存取限制、Agent 連線 |
+| `python scripts/verify_repo.py` | 版控內容與測試影像規格 |
+| `python scripts/verify_ifc.py` | IFC 轉檔結果 |
+| `docker compose --profile test run --rm backend-test python scripts/bench_stream.py` | 串流效能 |
+
+測試環境用完後關閉：
+
+```powershell
+docker compose -p surv-e2e -f docker-compose.yml -f docker-compose.e2e.yml --profile agent down
+```

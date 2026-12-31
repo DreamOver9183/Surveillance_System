@@ -173,3 +173,57 @@ test("連到已刪除的攝影機時說明原因", async ({ page }) => {
   await page.goto("/?camera=999999");
   await expect(page.getByRole("heading", { name: "找不到這台攝影機" })).toBeVisible();
 });
+
+test("後端卡住不回應時，會提示資料過期，恢復後可重試", async ({ page }) => {
+  await page.goto("/");
+  await expect(tile(page, "大廳")).toContainText("已連線", { timeout: 15_000 });
+  let hung = true;
+  await page.route("**/api/ai/camera-summary", async (route) => {
+    if (!hung) await route.continue();
+  });
+  await expect(page.getByRole("alert")).toContainText("沒有在 10 秒內回應", { timeout: 16_000 });
+  hung = false;
+  // 若自動更新又送出一個卡住的請求，要等它逾時後才能按
+  await page.getByRole("button", { name: "重試" }).click({ timeout: 12_000 }).catch(() => {});
+  await expect(page.getByRole("alert")).toHaveCount(0, { timeout: 14_000 });
+});
+
+test("視窗較窄時，全螢幕不會被版面切換中斷", async ({ page }) => {
+  // 測試用瀏覽器進入全螢幕時不會改變視窗大小，因此模擬真實順序：先變大，才進入全螢幕
+  await page.exposeFunction("enlarge", () => page.setViewportSize({ width: 1920, height: 1080 }));
+  await page.addInitScript(() => {
+    const original = Element.prototype.requestFullscreen;
+    Element.prototype.requestFullscreen = async function () {
+      await (window as unknown as { enlarge: () => Promise<void> }).enlarge();
+      while (innerWidth < 1920) await new Promise(requestAnimationFrame);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      return original.call(this);
+    };
+  });
+  await page.setViewportSize({ width: 960, height: 800 });
+  await page.goto("/");
+  await tile(page, "大廳").click();
+  await expectColor(page, ".live img", [0xcc, 0x33, 0x33], 15_000);
+  const inFullscreen = () => page.evaluate(() => document.fullscreenElement?.className ?? null);
+  await page.getByRole("button", { name: "全螢幕" }).click();
+  await expect.poll(inFullscreen).toBe("live");
+  await page.waitForTimeout(500);
+  expect(await inFullscreen()).toBe("live");
+
+  await page.evaluate(() => document.exitFullscreen());
+  // 結束後才依新的寬度切換成側欄
+  await expect(page.getByRole("complementary", { name: "詳細資訊" })).toBeVisible();
+});
+
+test.describe("前端服務重新啟動", () => {
+  test.afterEach(() => compose("up", "-d", "--wait", "--no-build", "frontend"));
+
+  test("觀看中的畫面會自動恢復", async ({ page }) => {
+    await page.goto("/");
+    await tile(page, "大廳").click();
+    await expectColor(page, ".live img", [0xcc, 0x33, 0x33], 15_000);
+    compose("restart", "frontend");
+    await expectColor(page, ".live img", [0xcc, 0x33, 0x33], 20_000);
+    await expect.poll(openStreams, { timeout: 10_000 }).toBe(1);
+  });
+});

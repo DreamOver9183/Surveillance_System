@@ -164,6 +164,21 @@ def test_device_without_any_source(rig):
     assert not r.sources
 
 
+def test_malformed_shared_url_is_ignored_without_logging_the_password(rig, caplog):
+    r = rig(shared="rtsp://admin:Abc123/x@10.0.0.5/live")
+    r.sync(1)
+    assert r.manager.status(1).reason == "no_source"
+    assert "CAMERA_RTSP_URL" in caplog.text
+    assert "Abc123" not in caplog.text
+
+
+def test_shared_url_scheme_is_normalized(rig):
+    r = rig(shared=SHARED.replace("rtsp://", "RTSP://"))
+    r.sync(1)
+    assert r.connected(1)
+    assert r.sources[0].url == SHARED
+
+
 def test_backoff_grows_and_reconnect_resets_it(rig):
     assert BACKOFF_SECONDS[0] == 1 and BACKOFF_SECONDS[-1] == 30
     r = rig()

@@ -103,7 +103,11 @@ export function DevicesPage() {
           </table>
         )}
       </main>
-      <DetailSurface title={selected?.name ?? null} onClose={() => select(null)}>
+      <DetailSurface
+        title={selected?.name ?? null}
+        onClose={() => select(null)}
+        frozen={dialogs.element !== null}
+      >
         {selected && (
           <DeviceDetail
             device={selected}

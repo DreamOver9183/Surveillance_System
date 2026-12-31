@@ -82,6 +82,7 @@ export function BuildingPage() {
         narrow
         title={selected?.name ?? null}
         onClose={() => select(null)}
+        frozen={dialogs.element !== null}
         empty={<p className="side-empty">點選模型或清單中的攝影機，在這裡查看狀態。</p>}
       >
         {selected && metadata && devices && (

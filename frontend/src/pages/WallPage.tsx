@@ -92,6 +92,7 @@ export function WallPage() {
       <DetailSurface
         title={selected ? selected.name : missing ? "找不到這台攝影機" : null}
         onClose={() => select(null)}
+        frozen={dialogs.element !== null}
         empty={<p className="side-empty">選一台攝影機，在這裡看即時畫面。</p>}
       >
         {selected ? (

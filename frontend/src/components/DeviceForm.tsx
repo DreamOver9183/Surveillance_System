@@ -71,7 +71,7 @@ export function DeviceForm({ device, draft, onClose, onSaved }: Props) {
   const id = useId();
 
   const dirty = rtsp !== (device ? undefined : (draft?.rtsp_url ?? "")) || bim !== initialBim || values !== initial;
-  const requestClose = () => (dirty && !save.isPending ? setConfirmingDiscard(true) : onClose());
+  const requestClose = () => (dirty ? setConfirmingDiscard(true) : onClose());
 
   function showErrors(fields: Record<string, string>, message: string) {
     setFieldErrors(fields);
@@ -93,8 +93,8 @@ export function DeviceForm({ device, draft, onClose, onSaved }: Props) {
     }
 
     const input: DeviceInput = { ...values };
-    const url = typeof rtsp === "string" ? rtsp.trim() : rtsp;
-    if (url || url === null) input.rtsp_url = url;
+    // 留空代表使用共用來源，與「清除」相同
+    if (rtsp !== undefined) input.rtsp_url = rtsp?.trim() || null;
     if (bim !== (device?.bim_global_id ?? null)) input.bim_global_id = bim;
     try {
       const saved = await save.mutateAsync({ id: device?.id, input });
@@ -124,7 +124,7 @@ export function DeviceForm({ device, draft, onClose, onSaved }: Props) {
   }
 
   return (
-    <Modal title={device ? `編輯「${device.name}」` : "新增攝影機"} kind="drawer" onClose={requestClose}>
+    <Modal title={device ? `編輯「${device.name}」` : "新增攝影機"} kind="drawer" onClose={requestClose} busy={save.isPending}>
       <form ref={form} className="form" onSubmit={submit} noValidate>
         <div className="form-body">
           {formError && (

@@ -14,14 +14,40 @@ export function usePageVisible(): boolean {
   return useSyncExternalStore(subscribeVisibility, () => document.visibilityState !== "hidden");
 }
 
-export function useMediaQuery(query: string): boolean {
+// 進入全螢幕時，視窗先變大，fullscreenElement 之後才有值，因此從要求全螢幕時就開始記錄
+let enteringFullscreen = false;
+
+export async function toggleFullscreen(element: Element) {
+  if (document.fullscreenElement) return document.exitFullscreen();
+  enteringFullscreen = true;
+  try {
+    await element.requestFullscreen();
+  } finally {
+    enteringFullscreen = false;
+  }
+}
+
+/**
+ * 依視窗寬度決定版面。全螢幕期間與 frozen 為 true 時維持原本的結果：
+ * 切換版面會重新掛載內容，使全螢幕立即結束，或讓浮層蓋住開啟中的表單。
+ */
+export function useLayoutQuery(query: string, frozen: boolean): boolean {
+  const layout = useRef<boolean>();
   return useSyncExternalStore(
     (notify) => {
       const list = matchMedia(query);
       list.addEventListener("change", notify);
-      return () => list.removeEventListener("change", notify);
+      document.addEventListener("fullscreenchange", notify);
+      return () => {
+        list.removeEventListener("change", notify);
+        document.removeEventListener("fullscreenchange", notify);
+      };
     },
-    () => matchMedia(query).matches,
+    () => {
+      const hold = frozen || enteringFullscreen || document.fullscreenElement !== null;
+      if (layout.current === undefined || !hold) layout.current = matchMedia(query).matches;
+      return layout.current;
+    },
   );
 }
 

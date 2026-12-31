@@ -5,6 +5,8 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from .rtsp import check_rtsp_url, normalize_rtsp_url
+
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -27,6 +29,18 @@ class Settings(BaseSettings):
     # 偵測使用的 CPU 執行緒數
     detection_threads: int = 2
     models_dir: Path = BACKEND_DIR / "models"
+
+    @property
+    def shared_rtsp_error(self) -> str | None:
+        """共用來源不合法的原因，不含網址內容。"""
+        url = self.camera_rtsp_url.strip()
+        return check_rtsp_url(url) if url else None
+
+    @property
+    def shared_rtsp_url(self) -> str | None:
+        """可使用的共用來源；沒有設定或不合法時為 None。"""
+        url = self.camera_rtsp_url.strip()
+        return normalize_rtsp_url(url) if url and not self.shared_rtsp_error else None
 
 
 @lru_cache

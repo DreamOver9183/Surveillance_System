@@ -35,6 +35,12 @@ def mask_rtsp_url(url: str | None) -> str | None:
     return _SECRET_PARAM.sub(rf"\1={MASK}", masked)
 
 
+def normalize_rtsp_url(url: str) -> str:
+    """通訊協定改為小寫；FFmpeg 不認得 RTSP://。"""
+    scheme, separator, rest = url.partition("://")
+    return f"{scheme.lower()}{separator}{rest}"
+
+
 def check_rtsp_url(url: str) -> str | None:
     """回傳錯誤訊息；合法時回傳 None。訊息不得包含網址內容。"""
     if MASK in url:

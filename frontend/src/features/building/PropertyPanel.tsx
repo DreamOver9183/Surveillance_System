@@ -81,14 +81,17 @@ function LinkDevice({ camera, devices, metadata, onCreate }: LinkProps) {
   const id = useId();
   const names = new Map(metadata.cameras.map((item) => [item.globalId, item.name]));
 
-  function link(event: FormEvent) {
+  async function link(event: FormEvent) {
     event.preventDefault();
     const device = devices.find((item) => String(item.id) === deviceId);
     if (!device) return;
-    save.mutate(
-      { id: device.id, input: { ...toInput(device), bim_global_id: camera.globalId } },
-      { onSuccess: () => toast(`已將「${device.name}」連結到 ${camera.name}`) },
-    );
+    try {
+      // 成功後這個元件會先消失，因此不能用 mutate 的 onSuccess
+      await save.mutateAsync({ id: device.id, input: { ...toInput(device), bim_global_id: camera.globalId } });
+      toast(`已將「${device.name}」連結到 ${camera.name}`);
+    } catch {
+      // 由 save.isError 顯示
+    }
   }
 
   return (

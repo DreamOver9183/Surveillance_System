@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
+import { pickCamera } from "../src/features/building/pick";
 import type { Metadata } from "../src/features/building/types";
 import { type Api, expect, expectAccessibleLayout, test } from "./helpers";
 
@@ -116,6 +117,38 @@ test("連結既有裝置；已連結其他位置的裝置不能選", async ({ pa
   const device = await api.device("停車場");
   expect(device.bim_global_id).toBe(cameraId("CAM-F03"));
   expect(device.rtsp_url).toBe("rtsp://viewer:***@rtsp-test:8554/cam2");
+});
+
+test("連結成功的通知不受回應順序影響", async ({ page }) => {
+  let delay = 0;
+  await page.route("**/api/ai/camera-summary", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    await route.continue();
+  });
+  await page.goto("/floors");
+  await floorCamera(page, "CAM-F03").click();
+  await page.getByLabel("連結既有裝置").selectOption({ label: "停車場" });
+  delay = 800; // 裝置清單先更新，連結表單隨即消失
+  await page.getByRole("button", { name: "連結", exact: true }).click();
+  await expect(page.getByText("已將「停車場」連結到 CAM-F03")).toBeVisible();
+});
+
+test("點選時略過看得穿的牆面，但不會選到樓板後面的攝影機", () => {
+  const kinds = { wall: "wall", slab: "slab", camera: "camera" } as const;
+  expect(pickCamera(["wall", "camera"], kinds, "translucent")).toBe("camera");
+  expect(pickCamera(["wall", "camera"], kinds, "wireframe")).toBe("camera");
+  expect(pickCamera(["wall", "slab", "camera"], kinds, "translucent")).toBeNull();
+  expect(pickCamera(["wall", "camera"], kinds, "solid")).toBeNull();
+  expect(pickCamera(["camera", "wall"], kinds, "solid")).toBe("camera");
+  expect(pickCamera([], kinds, "translucent")).toBeNull();
+});
+
+test("模型與資料每次都向伺服器確認是否更新", async ({ page }) => {
+  for (const file of ["metadata.json", "smart_building.glb"]) {
+    const response = await page.request.get(`/building/${file}`);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["cache-control"]).toBe("no-cache");
+  }
 });
 
 test("用模型資料建立裝置", async ({ page, api }) => {

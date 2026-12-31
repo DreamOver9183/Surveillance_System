@@ -11,7 +11,7 @@ import re
 from typing import Any
 
 from .errors import InvalidDevice
-from .rtsp import check_rtsp_url
+from .rtsp import check_rtsp_url, normalize_rtsp_url
 
 MAX_LENGTHS = {
     "name": 120,
@@ -62,8 +62,11 @@ def validate_changes(changes: dict[str, Any], current: dict[str, Any] | None = N
                 result[field] = ":".join(digits[i : i + 2] for i in range(0, 12, 2)).upper()
             else:
                 errors.append((field, "不是有效的 MAC 位址，例如 00:1A:C2:10:00:11"))
-        elif field == "rtsp_url" and (message := check_rtsp_url(value)):
-            errors.append((field, message))
+        elif field == "rtsp_url":
+            if message := check_rtsp_url(value):
+                errors.append((field, message))
+            else:
+                result[field] = normalize_rtsp_url(value)
 
     if changes.keys() & {"manufacture_date", "warranty_expiry"}:
         merged = {**(current or {}), **changes}

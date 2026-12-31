@@ -115,7 +115,7 @@ def create_mcp(service_scope: Callable[[], AbstractContextManager[DeviceService]
         with service_scope() as service:
             device = service.find(device_id, device_name)
             deleted = describe(service, device)
-            service.delete(device)
+            service.delete(device.id)
             return {"deleted_device": deleted, "message": f"已刪除攝影機：{deleted['name']}"}
 
     @mcp.tool()

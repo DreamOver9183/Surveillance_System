@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useMediaQuery } from "../lib/hooks";
+import { useLayoutQuery } from "../lib/hooks";
 import { Modal } from "./Modal";
 
 interface Props {
@@ -9,12 +9,14 @@ interface Props {
   empty?: ReactNode;
   /** 主要內容需要較多空間時使用較窄的側欄 */
   narrow?: boolean;
+  /** 有表單開啟時不切換版面，避免浮層蓋住表單 */
+  frozen: boolean;
   children: ReactNode;
 }
 
 /** 詳細資訊：寬螢幕固定在右側，較窄時改為浮層。 */
-export function DetailSurface({ title, onClose, empty, narrow = false, children }: Props) {
-  const wide = useMediaQuery("(min-width: 1280px)");
+export function DetailSurface({ title, onClose, empty, narrow = false, frozen, children }: Props) {
+  const wide = useLayoutQuery("(min-width: 1280px)", frozen);
   if (!wide) {
     return title === null ? null : (
       <Modal title={title} kind="drawer" onClose={onClose}>

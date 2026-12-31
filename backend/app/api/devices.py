@@ -28,7 +28,7 @@ def update_device(device_id: int, payload: DeviceWrite, service: Service):
 
 @router.delete("/{device_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_device(device_id: int, service: Service):
-    service.delete(service.get(device_id))
+    service.delete(device_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

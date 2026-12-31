@@ -352,9 +352,11 @@ input::placeholder {
 
 .toast-region {
   position: fixed;
-  bottom: var(--space-5);
-  left: 50%;
-  z-index: 10;
+  inset: auto auto var(--space-5) 50%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
   transform: translateX(-50%);
 }
 
@@ -961,5 +963,11 @@ legend {
   .viewer {
     order: -1;
     height: 45dvh;
+  }
+
+  /* 模型底部較寬，放下方會被蓋住 */
+  .viewer-controls {
+    top: var(--space-3);
+    bottom: auto;
   }
 }

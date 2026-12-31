@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import re
+import threading
+from contextlib import contextmanager
 from datetime import date, datetime, timezone
 from typing import Any
 
@@ -22,6 +25,10 @@ _UNIQUE_LABELS = {
     "serial_number": "序號",
     "bim_global_id": "3D 對應",
 }
+
+# 提交資料庫與更新串流必須一起完成，否則同時修改或刪除同一台裝置時，
+# 較早的請求可能在最後才更新串流，讓已刪除的裝置繼續連線
+_WRITE_LOCK = threading.Lock()
 
 
 class DeviceService:
@@ -63,29 +70,40 @@ class DeviceService:
 
     # ---- 寫入 ----
 
+    @contextmanager
+    def _writing(self):
+        # 先歸還資料庫連線再等鎖，否則大量寫入時，持有鎖的請求可能拿不到連線
+        self.db.rollback()
+        with _WRITE_LOCK:
+            yield
+
     def create(self, payload: DeviceWrite) -> Device:
         device = Device(**validate_changes(normalize(payload.model_dump())))
-        self.db.add(device)
-        self._commit()
-        self.streams.sync(device)
+        with self._writing():
+            self._require_unused_mac(device.mac_address)
+            self.db.add(device)
+            self._commit_and_sync(device)
         return device
 
     def update(self, device_id: int, payload: DeviceWrite) -> Device:
-        device = self.get(device_id)
-        current = {field: getattr(device, field) for field in DeviceWrite.model_fields}
         submitted = normalize(payload.model_dump(include=payload.model_fields_set))
-        changes = {field: value for field, value in submitted.items() if value != current[field]}
-        for field, value in validate_changes(changes, current).items():
-            setattr(device, field, value)
-        self._commit()
-        self.streams.sync(device)
+        with self._writing():
+            device = self.get(device_id)
+            current = {field: getattr(device, field) for field in DeviceWrite.model_fields}
+            changes = {field: value for field, value in submitted.items() if value != current[field]}
+            changes = validate_changes(changes, current)
+            if "mac_address" in changes:
+                self._require_unused_mac(changes["mac_address"], device_id)
+            for field, value in changes.items():
+                setattr(device, field, value)
+            self._commit_and_sync(device)
         return device
 
-    def delete(self, device: Device) -> None:
-        device_id = device.id
-        self.db.delete(device)
-        self.db.commit()
-        self.streams.remove(device_id)
+    def delete(self, device_id: int) -> None:
+        with self._writing():
+            self.db.delete(self.get(device_id))
+            self.db.commit()
+            self.streams.remove(device_id)
 
     def set_detection(self, device_id: int, enabled: bool) -> None:
         device = self.get(device_id)
@@ -103,7 +121,14 @@ class DeviceService:
         if not self.streams.has_source(device.id):
             raise DeviceUnavailable("此裝置尚未設定影像來源，請先填寫 RTSP 網址")
 
-    def _commit(self) -> None:
+    def _require_unused_mac(self, mac_address: str, device_id: int | None = None) -> None:
+        """既有資料可能以小寫或其他分隔符號儲存，唯一限制比對不出來。"""
+        stored = func.regexp_replace(func.upper(Device.mac_address), "[^0-9A-F]", "", "g")
+        digits = re.sub("[^0-9A-F]", "", mac_address.upper())
+        if self.db.scalar(select(Device.id).where(stored == digits, Device.id.is_distinct_from(device_id)).limit(1)):
+            raise DuplicateDevice("MAC 位址已被其他裝置使用")
+
+    def _commit_and_sync(self, device: Device) -> None:
         try:
             self.db.commit()
         except IntegrityError as exc:
@@ -113,6 +138,8 @@ class DeviceService:
                 if field in constraint:
                     raise DuplicateDevice(f"{label}已被其他裝置使用") from None
             raise
+        self.db.refresh(device)  # 在鎖內讀回，之後即使被刪除仍可回應
+        self.streams.sync(device)
 
     # ---- 輸出 ----
 
@@ -125,7 +152,7 @@ class DeviceService:
                 "id": device.id,
                 "warranty_status": "有效" if device.warranty_expiry >= date.today() else "已過期",
                 "rtsp_url": mask_rtsp_url(device.rtsp_url),
-                "effective_rtsp_url": mask_rtsp_url(device.rtsp_url or self.settings.camera_rtsp_url),
+                "effective_rtsp_url": mask_rtsp_url(device.rtsp_url or self.settings.shared_rtsp_url),
                 "stream_url": f"{base}/stream",
                 "snapshot_url": f"{base}/snapshot",
                 "face_detection_enabled": self.streams.is_detection_enabled(device.id),
@@ -163,7 +190,7 @@ class DeviceService:
         available = [item for item in runtime if item["available"]]
         return {
             "rtsp_connected": any(item["connected"] for item in runtime),
-            "rtsp_url": mask_rtsp_url(self.settings.camera_rtsp_url),
+            "rtsp_url": mask_rtsp_url(self.settings.shared_rtsp_url),
             "stream_fps": self.settings.camera_stream_fps,
             "total_devices": len(runtime),
             "available_device_count": len(available),

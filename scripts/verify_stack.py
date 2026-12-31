@@ -231,8 +231,16 @@ def check_access(stack: Stack) -> None:
     stack.check("nginx 代理 REST", rest)
 
     def mjpeg():
-        _, _, body = stack.request("GET", f"{stack.web}/api/devices")
-        device = next(item for item in json.loads(body) if item["status"] == "online")
+        # online 只代表管理狀態；連不上的攝影機每秒只有一張佔位圖，不能用來量
+        give_up = time.monotonic() + 20
+        while True:
+            _, _, body = stack.request("GET", f"{stack.web}/api/ai/camera-summary")
+            device = next((item for item in json.loads(body)["devices"] if item["connected"]), None)
+            if device:
+                break
+            if time.monotonic() > give_up:
+                return False, "沒有任何攝影機連線成功"
+            time.sleep(0.5)
         frames, deadline = 0, time.monotonic() + 3
         with urllib.request.urlopen(f"{stack.web}/api/devices/{device['id']}/stream", timeout=3) as feed:
             while time.monotonic() < deadline:

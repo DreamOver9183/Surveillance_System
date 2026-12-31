@@ -1,3 +1,5 @@
+import threading
+
 import pytest
 
 from .conftest import device_data
@@ -129,3 +131,93 @@ def test_mcp_accepts_only_known_hosts(client):
 
     assert [status(h) for h in ("localhost:8000", "127.0.0.1:8000", "[::1]:8000", "backend:8000")] == [200] * 4
     assert status("evil.example") == 421
+
+
+@pytest.mark.parametrize("stored", ["aa:bb:cc:dd:ee:ff", "AA-BB-CC-DD-EE-FF", "aabbccddeeff"])
+def test_mac_stored_in_another_format_still_counts_as_duplicate(client, add_device, stored):
+    add_device(1, mac_address=stored)
+    other = add_device(2)
+    created = client.post("/api/devices", json=device_data(3, mac_address="aa:bb:cc:dd:ee:ff"))
+    updated = client.put(f"/api/devices/{other}", json=device_data(2, mac_address="AA:BB:CC:DD:EE:FF"))
+    for response in (created, updated):
+        assert (response.status_code, response.json()["detail"]) == (400, "MAC 位址已被其他裝置使用")
+
+
+def test_scheme_is_saved_in_lower_case(client, db):
+    from app.models import Device
+
+    created = client.post("/api/devices", json=device_data(rtsp_url="RTSP://10.0.0.9/Live"))
+    assert db.get(Device, created.json()["id"]).rtsp_url == "rtsp://10.0.0.9/Live"
+
+
+def test_delete_during_an_update_never_leaves_the_stream_running(client, add_device, streams, monkeypatch):
+    device_id = add_device(1)
+    syncing = threading.Event()
+    deleted = threading.Event()
+    order = []
+
+    def slow_sync(device):
+        syncing.set()
+        deleted.wait(0.5)  # 修正前，刪除會在這段時間內完成
+        order.append("sync")
+
+    def remove(_device_id):
+        order.append("remove")
+        deleted.set()
+
+    monkeypatch.setattr(streams, "sync", slow_sync)
+    monkeypatch.setattr(streams, "remove", remove)
+    url = f"/api/devices/{device_id}"
+    responses = []
+    update = threading.Thread(
+        target=lambda: responses.append(client.put(url, json=device_data(name="New")).status_code)
+    )
+    update.start()
+    assert syncing.wait(5)
+    assert client.delete(url).status_code == 204
+    update.join(5)
+    assert order == ["sync", "remove"]
+    assert responses == [200]
+
+
+@pytest.mark.parametrize("changes", [{"name": "New"}, {}], ids=["changed", "unchanged"])
+def test_updating_a_device_deleted_meanwhile_is_not_found(db, streams, add_device, changes):
+    from sqlalchemy import delete
+
+    from app.config import Settings
+    from app.database import SessionLocal
+    from app.errors import DeviceNotFound
+    from app.models import Device
+    from app.schemas import DeviceWrite
+    from app.services.devices import DeviceService
+
+    device_id = add_device(1)
+    service = DeviceService(db, streams, Settings())
+    service.get(device_id)
+    with SessionLocal() as other:
+        other.execute(delete(Device))
+        other.commit()
+    with pytest.raises(DeviceNotFound):
+        service.update(device_id, DeviceWrite(**device_data(**changes)))
+    assert streams.synced == []
+
+
+def test_waiting_writers_do_not_hold_database_connections(db, streams, add_device):
+    from app.config import Settings
+    from app.database import engine
+    from app.services import devices
+
+    device_id = add_device(1)
+    db.rollback()
+    before = engine.pool.checkedout()
+    service = devices.DeviceService(db, streams, Settings())
+    service.get(device_id)
+    assert engine.pool.checkedout() == before + 1
+    with devices._WRITE_LOCK:
+        waiting = threading.Thread(target=service.delete, args=(device_id,))
+        waiting.start()
+        waiting.join(0.3)
+        assert waiting.is_alive()
+        assert engine.pool.checkedout() == before
+    waiting.join(5)
+    assert streams.removed == [device_id]

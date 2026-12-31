@@ -14,7 +14,7 @@ interface Props {
 
 export function ConfirmDialog({ title, action, pending = false, error, onConfirm, onClose, children }: Props) {
   return (
-    <Modal title={title} kind="confirm" onClose={onClose}>
+    <Modal title={title} kind="confirm" onClose={onClose} busy={pending}>
       <p className="confirm-text">{children}</p>
       {error ? (
         <p className="notice notice-bad" role="alert">

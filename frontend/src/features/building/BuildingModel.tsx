@@ -3,6 +3,7 @@ import { type ThreeEvent, useThree } from "@react-three/fiber";
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Box3, type BufferAttribute, type Group, type Mesh, MeshStandardMaterial, type Object3D, PerspectiveCamera, Vector3 } from "three";
 import type { Tone } from "../../lib/status";
+import { pickCamera } from "./pick";
 import type { Metadata } from "./types";
 import { useViewStore } from "./viewStore";
 
@@ -61,6 +62,17 @@ export function BuildingModel({ metadata, tones }: Props) {
     return { scene, all: found };
   }, [gltf.scene, metadata]);
 
+  // 幾何由 useGLTF 快取共用；不釋放的話，three 掛在上面的監聽會留住每次建立的畫布
+  useEffect(
+    () => () => {
+      for (const { geometry, material } of meshes.all) {
+        geometry.dispose();
+        material.dispose();
+      }
+    },
+    [meshes],
+  );
+
   const visible = useMemo(
     () => meshes.all.filter(({ name }) => !isolatedFloor || metadata.elementToFloor[name] === isolatedFloor),
     [meshes, metadata, isolatedFloor],
@@ -100,10 +112,7 @@ export function BuildingModel({ metadata, tones }: Props) {
     event.stopPropagation();
     if (event.delta > CLICK_TOLERANCE) return; // 拖曳旋轉視角，不是點選
     const hits = event.intersections.map(({ object }) => object).filter((object) => object.visible);
-    const isCamera = (object?: Object3D) => object !== undefined && metadata.elementKind[object.name] === "camera";
-    // 看得穿牆面時優先選攝影機；實體牆面則只選最前面的物件
-    const target = wallMode === "solid" ? hits[0] : (hits.find(isCamera) ?? hits[0]);
-    select(isCamera(target) ? target.name : null);
+    select(pickCamera(hits.map(({ name }) => name), metadata.elementKind, wallMode));
   };
 
   return (

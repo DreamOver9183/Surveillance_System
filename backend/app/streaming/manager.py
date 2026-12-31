@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import secrets
 import threading
 import time
@@ -14,6 +15,8 @@ from ..config import Settings
 from .detector import Detector, DetectorWorker, YoloFaceDetector
 from .encoder import Image, JpegEncoder
 from .source import CameraSource
+
+logger = logging.getLogger(__name__)
 
 STOP_TIMEOUT_SECONDS = 3
 # 沒有新影格時仍定期送出畫面，避免代理伺服器因逾時中斷連線
@@ -52,7 +55,9 @@ class StreamManager:
         detector_options: dict[str, Any] | None = None,
     ):
         self.stream_fps = max(1, settings.camera_stream_fps)
-        self._shared_url = settings.camera_rtsp_url.strip() or None
+        self._shared_url = settings.shared_rtsp_url
+        if settings.shared_rtsp_error:
+            logger.error("CAMERA_RTSP_URL 無法使用，視為沒有設定：%s", settings.shared_rtsp_error)
         self._source_factory = source_factory
         self._encoder = JpegEncoder()
         self._detector = DetectorWorker(

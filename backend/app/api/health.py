@@ -11,6 +11,6 @@ def health(request: Request):
     return {
         "status": "ok",
         "rtsp_connected": state.streams.any_connected(),
-        "rtsp_url": mask_rtsp_url(state.settings.camera_rtsp_url),
+        "rtsp_url": mask_rtsp_url(state.settings.shared_rtsp_url),
         "stream_fps": state.settings.camera_stream_fps,
     }

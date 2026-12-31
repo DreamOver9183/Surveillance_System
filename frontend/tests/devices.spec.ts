@@ -123,6 +123,74 @@ test("有未儲存的變更時，關閉前先確認", async ({ page }) => {
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
+test("更換 RTSP 時留空，會依提示改用共用來源", async ({ page, api }) => {
+  await page.goto("/devices");
+  await page.getByRole("button", { name: "編輯 停車場" }).click();
+  await page.getByRole("button", { name: "更換", exact: true }).click();
+  await expect(page.getByLabel("RTSP 網址")).toHaveAccessibleDescription(/留空則使用：共用來源/);
+  await save(page);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect((await api.device("停車場")).rtsp_url).toBeNull();
+});
+
+test("儲存或刪除進行中不能關閉，失敗時看得到原因", async ({ page }) => {
+  await page.route(/\/api\/devices\/\d+$/, async (route) => {
+    if (route.request().method() === "GET") return route.continue();
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await route.fulfill({ status: 400, json: { detail: "模擬的失敗原因" } });
+  });
+  const dialog = page.getByRole("dialog");
+  await page.goto("/devices");
+
+  await page.getByRole("button", { name: "編輯 大廳" }).click();
+  await page.getByLabel("名稱").fill("改名");
+  await save(page);
+  await expect(page.getByRole("button", { name: "儲存中" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(dialog.getByRole("button", { name: "關閉" })).toBeDisabled();
+  await expect(dialog).toContainText("模擬的失敗原因");
+  await expect(page.getByLabel("名稱")).toHaveValue("改名");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "放棄變更" }).click();
+
+  await page.getByRole("button", { name: "大廳", exact: true }).click();
+  await page.getByRole("button", { name: "刪除", exact: true }).click();
+  await dialog.getByRole("button", { name: "刪除攝影機" }).click();
+  await expect(dialog.getByRole("button", { name: "處理中" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toContainText("模擬的失敗原因");
+});
+
+test("表單開啟時縮小視窗，表單仍在最上層；儲存通知不會被抽屜蓋住", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 800 });
+  await page.goto("/devices");
+  await page.getByRole("button", { name: "大廳", exact: true }).click();
+  await page.getByRole("button", { name: "編輯", exact: true }).click();
+  await page.getByLabel("名稱").fill("大廳二號");
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.waitForTimeout(300);
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await page.getByLabel("位置").fill("2F", { timeout: 2_000 });
+  await save(page);
+
+  // 表單關閉後，詳細資訊改為占滿寬度的抽屜
+  await expect(page.getByRole("dialog", { name: "大廳二號" })).toBeVisible();
+  const toast = page.locator(".toast");
+  await expect(toast).toContainText("已儲存「大廳二號」");
+  const box = (await toast.boundingBox())!;
+  const clip = { x: box.x + 6, y: box.y + box.height / 2, width: 1, height: 1 };
+  const image = (await page.screenshot({ clip })).toString("base64");
+  const pixel = await page.evaluate(async (data) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const context = new OffscreenCanvas(1, 1).getContext("2d")!;
+    context.drawImage(bitmap, 0, 0);
+    return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  }, image);
+  expect(pixel).toEqual([0xe9, 0xec, 0xeb]);
+});
+
 test("詳細資訊可開啟監看", async ({ page, api }) => {
   const { id } = await api.device("大廳");
   await page.goto("/devices");

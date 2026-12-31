@@ -1,27 +1,28 @@
-import { errorFromResponse, networkError } from "./errors";
+import { errorFromResponse, networkError, timeoutError } from "./errors";
 import type { Device, DeviceInput, Summary } from "./types";
 
-async function send(path: string, init?: RequestInit): Promise<Response> {
+const TIMEOUT = 10_000;
+
+/** 影像串流以外的所有請求。沒有期限的話，後端卡住時畫面會一直顯示舊狀態。 */
+async function request<T>(path: string, init: RequestInit, read: (response: Response) => T | Promise<T>): Promise<T> {
+  const timeout = AbortSignal.timeout(TIMEOUT);
+  const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
   let response: Response;
   try {
-    response = await fetch(path, init);
+    response = await fetch(path, { ...init, signal });
+    if (response.ok) return await read(response);
   } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    if (init.signal?.aborted) throw error;
+    if (timeout.aborted) throw timeoutError(init.method !== undefined);
+    // 狀態碼正常但內容不是 JSON，通常是代理設定錯誤
+    if (error instanceof SyntaxError) throw await errorFromResponse(new Response(null, { status: 502 }));
     throw networkError();
   }
-  if (!response.ok) throw await errorFromResponse(response);
-  return response;
+  throw await errorFromResponse(response);
 }
 
-async function json<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await send(path, init);
-  try {
-    return await response.json();
-  } catch {
-    // 狀態碼正常但內容不是 JSON，通常是代理設定錯誤
-    throw await errorFromResponse(new Response(null, { status: 502 }));
-  }
-}
+const json = <T>(path: string, init: RequestInit = {}) => request<T>(path, init, (response) => response.json());
+const send = (path: string, init: RequestInit) => request(path, init, () => undefined);
 
 function write(method: "POST" | "PUT", body: unknown): RequestInit {
   return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
@@ -37,7 +38,7 @@ export const api = {
     send(`/api/devices/${id}/face-detection`, write("PUT", { enabled })),
   reconnect: (id: number) => send(`/api/devices/${id}/reconnect`, { method: "POST" }),
   snapshot: (id: number, width: number, signal: AbortSignal) =>
-    send(`/api/devices/${id}/snapshot?width=${width}`, { signal }).then((response) =>
+    request(`/api/devices/${id}/snapshot?width=${width}`, { signal }, (response) =>
       // 斷線時後端回傳說明圖，不是攝影機的畫面
       response.headers.get("X-Frame-Live") === "false" ? null : response.blob(),
     ),

@@ -19,6 +19,11 @@ export function networkError(): ApiError {
   return new ApiError("連不上伺服器。請確認 Docker 中的服務正在執行，然後重試。", 0);
 }
 
+export function timeoutError(writing: boolean): ApiError {
+  const advice = writing ? "變更可能已經生效，請先確認再重試。" : "請確認後端與資料庫正常，然後重試。";
+  return new ApiError(`伺服器沒有在 10 秒內回應。${advice}`, 408);
+}
+
 export async function errorFromResponse(response: Response): Promise<ApiError> {
   const { status } = response;
   let detail: unknown;
