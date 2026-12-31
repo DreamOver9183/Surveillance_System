@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { ToastProvider } from "./components/Toast";
+import { BuildingPage } from "./pages/BuildingPage";
 import { DevicesPage } from "./pages/DevicesPage";
 import { WallPage } from "./pages/WallPage";
 
@@ -18,6 +19,7 @@ export function App() {
           <Routes>
             <Route element={<Layout />}>
               <Route index element={<WallPage />} />
+              <Route path="floors" element={<BuildingPage />} />
               <Route path="devices" element={<DevicesPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>

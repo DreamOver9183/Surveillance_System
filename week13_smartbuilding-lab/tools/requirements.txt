@@ -1,5 +1,5 @@
-ifcopenshell>=0.8.0
-trimesh>=4.0.0
-numpy>=1.24.0
-fastapi>=0.110.0
-uvicorn[standard]>=0.27.0
+ifcopenshell==0.8.5
+trimesh==4.12.2
+numpy==2.4.5
+fastapi==0.136.1
+uvicorn[standard]==0.47.0

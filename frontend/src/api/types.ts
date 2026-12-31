@@ -38,6 +38,16 @@ export type DeviceInput = Pick<
   bim_global_id?: string | null;
 };
 
+/** 更新時需要送出完整的必填欄位；RTSP 與 3D 對應省略代表不變。 */
+export function toInput(device: Device): DeviceInput {
+  const { name, status, location, ip_address, mac_address, serial_number, model, manufacturer } = device;
+  const { manufacture_date, warranty_expiry } = device;
+  return {
+    name, status, location, ip_address, mac_address, serial_number, model, manufacturer,
+    manufacture_date, warranty_expiry,
+  };
+}
+
 export type StreamReason =
   | "not_online"
   | "no_source"

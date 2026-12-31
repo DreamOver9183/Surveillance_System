@@ -152,6 +152,10 @@ svg {
   background: var(--panel);
 }
 
+.side-narrow {
+  width: clamp(22rem, 27vw, 30rem);
+}
+
 .side-empty {
   display: grid;
   place-items: center;
@@ -636,6 +640,127 @@ dt {
   box-shadow: inset 0 0 0 100vmax rgb(159 208 255 / 8%);
 }
 
+/* ---- 3D 樓層 ---- */
+
+.page-fill {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.building {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 17.5rem minmax(0, 1fr);
+  gap: var(--space-4);
+  min-height: 0;
+}
+
+.floors {
+  overflow-y: auto;
+}
+
+.floors li {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  border-top: 1px solid var(--line);
+}
+
+.floors button {
+  min-height: 2.5rem;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  text-align: left;
+}
+
+.floors button:focus-visible {
+  outline-offset: -2px;
+}
+
+.floors button:hover {
+  background: var(--panel);
+}
+
+.floors button[aria-pressed="true"] {
+  background: var(--control);
+  box-shadow: inset 3px 0 var(--accent);
+}
+
+.floor {
+  font-weight: 600;
+}
+
+.floor-all {
+  width: 100%;
+}
+
+.floor-camera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.floor-camera > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viewer {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: var(--screen);
+  border-radius: var(--radius-screen);
+  overflow: hidden;
+}
+
+.viewer-controls {
+  position: absolute;
+  bottom: var(--space-3);
+  left: var(--space-3);
+}
+
+.viewer-message {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  background: var(--screen);
+  text-align: center;
+}
+
+.viewer-message p {
+  max-width: 28rem;
+  color: var(--text-soft);
+}
+
+.link-device,
+.link-device form,
+.ifc {
+  display: grid;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.link-device {
+  gap: var(--space-4);
+  justify-items: start;
+}
+
+.ifc h3 {
+  margin: var(--space-3) 0 0;
+  font-size: var(--size-m);
+  font-weight: 600;
+}
+
 /* ---- 抽屜與對話框 ---- */
 
 .modal {
@@ -822,5 +947,19 @@ legend {
     bottom: 5rem;
     width: max-content;
     max-width: calc(100vw - 2rem);
+  }
+
+  .page-fill {
+    height: auto;
+  }
+
+  .building {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .viewer {
+    order: -1;
+    height: 45dvh;
   }
 }

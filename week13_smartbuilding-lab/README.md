@@ -1,32 +1,34 @@
-# Smart Building IFC 3D Viewer
+# IFC 轉檔工具
 
-以 React + Three.js（R3F）實作的單頁 3D 檢視器，載入 `smart_building.glb` 與 `metadata.json`，提供樓層隔離、牆面顯示模式切換、攝影機點選與屬性面板。
+把 `smart_building.ifc` 轉成主前端「3D 樓層」頁使用的模型與資料。
 
-## 快速啟動
+原本獨立的 3D 檢視器已併入主前端（`frontend/src/features/building/`）。要查看原始版本，請取出 git tag `pre-refactor`。
 
-1. 產生 `public/smart_building.glb` 與 `public/metadata.json`（一次性）
+## 重新轉檔
 
-```bash
+需要 Python 3.11。在本資料夾執行：
+
+```powershell
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r tools/requirements.txt
 python tools/convert_ifc.py
 ```
 
-2. 安裝前端依賴並啟動
+預設會更新 `frontend/public/building/` 的兩個檔案。加上 `--out-dir <資料夾>` 可輸出到其他位置。
 
-```bash
-npm install
-npm run dev
-```
+| 檔案 | 內容 |
+| :-- | :-- |
+| `smart_building.glb` | 所有幾何，每個網格節點以 IFC GlobalId 命名 |
+| `metadata.json` | 攝影機屬性、樓層清單、構件與樓層的對應 |
 
-3. 開啟終端機顯示的網址（通常是 `http://localhost:5173`，若埠被占用會自動改成 5174/5175...）
+轉檔後要重建前端才會生效。裝置以 GlobalId 對應 3D 攝影機，因此修改 IFC 時請保留原有攝影機的 GlobalId，否則裝置表單會顯示「對應已失效」。
 
-## 目前亮點
+## 驗證
 
-- 使用 `fetch('/metadata.json')` + `Suspense`，確保資料就緒後再渲染場景。
-- `useGLTF('/smart_building.glb')` 載入模型，並處理 IFC Z-up 與 three.js Y-up 差異：`rotation={[-Math.PI / 2, 0, 0]}`。
-- 左側樓層列表以 `storeys.elevation` 數值排序（由高到低），可做隔離/還原顯示。
-- 右下角可切換牆面模式：`Solid` / `Translucent` / `Wireframe`（只影響牆面）。
-- 點選攝影機可開啟屬性面板，顯示 `CameraID`、`Floor`、`Model`、`IPAddress`、`RTSPUrl`、`Resolution`、`InstallLocation`，且 `RTSPUrl` 以 monospace 呈現。
-- 點空白處或非攝影機會清除選取並關閉面板；選中攝影機有 emissive 高亮。
+在 repo 根目錄執行 `python scripts/verify_ifc.py`，會在乾淨的容器內重新轉檔，並與版控中的檔案比對。需要 Docker 與網路。
+
+## 其他內容
+
+- `bonus/`：以 FastAPI 從 IFC 即時提供 metadata 的範例，主系統沒有使用。
+- `spec_prompt.md`、`AGENTIC_GUIDE.md`、`SUBMISSION.md`、`bonus/BONUS.md`：原課程作業文件，其中的路徑與指令描述的是併入前的專案。

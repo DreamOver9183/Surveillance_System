@@ -1,14 +1,17 @@
 """Convert smart_building.ifc into a glTF (.glb) plus a metadata.json sidecar.
 
 Output:
-- public/smart_building.glb  — all geometry; each mesh node is named by IFC GlobalId
-- public/metadata.json       — camera attributes, storey list, element→floor mapping
+- smart_building.glb  — all geometry; each mesh node is named by IFC GlobalId
+- metadata.json       — camera attributes, storey list, element→floor mapping
 
-Run (from project root):
-    python tools/convert_ifc.py
+預設輸出到主前端的 frontend/public/building/，供「3D 樓層」頁使用。
+
+Run (from week13_smartbuilding-lab):
+    python tools/convert_ifc.py [--out-dir DIR]
 """
 from __future__ import annotations
 
+import argparse
 import json
 import multiprocessing
 from pathlib import Path
@@ -22,8 +25,7 @@ import trimesh
 
 ROOT = Path(__file__).resolve().parent.parent
 IFC_PATH = ROOT / "smart_building.ifc"
-GLB_OUT = ROOT / "public" / "smart_building.glb"
-META_OUT = ROOT / "public" / "metadata.json"
+DEFAULT_OUT_DIR = ROOT.parent / "frontend" / "public" / "building"
 
 
 def kind_from_element(element) -> str | None:
@@ -173,10 +175,16 @@ def _storey_elevation(storey) -> float:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="把 smart_building.ifc 轉成 GLB 與 metadata.json")
+    parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
+    out_dir = parser.parse_args().out_dir
+    glb_out = out_dir / "smart_building.glb"
+    meta_out = out_dir / "metadata.json"
+
     if not IFC_PATH.exists():
         raise FileNotFoundError(f"IFC source not found: {IFC_PATH}")
 
-    GLB_OUT.parent.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
 
     print(f"[1/3] Opening {IFC_PATH.name} ...")
     model = ifcopenshell.open(str(IFC_PATH))
@@ -186,13 +194,13 @@ def main() -> None:
     scene = build_geometry(model, element_kinds)
     print(f"      → {len(element_kinds)} meshes")
 
-    print(f"      Exporting GLB → {GLB_OUT.relative_to(ROOT)}")
+    print(f"      Exporting GLB → {glb_out}")
     glb_bytes = scene.export(file_type="glb")
-    GLB_OUT.write_bytes(glb_bytes)
+    glb_out.write_bytes(glb_bytes)
 
     print("[3/3] Building metadata.json ...")
     meta = build_metadata(model, element_kinds)
-    META_OUT.write_text(json.dumps(meta, indent=2, ensure_ascii=False))
+    meta_out.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
     print(
         f"      → {len(meta['cameras'])} cameras, "
         f"{len(meta['storeys'])} storeys, "

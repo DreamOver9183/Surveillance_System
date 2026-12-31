@@ -2,6 +2,7 @@ import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 import { ApiError, messageOf } from "../api/errors";
 import { useCameras, useSaveDevice } from "../api/queries";
 import type { Device, DeviceInput, DeviceStatus } from "../api/types";
+import { BimSelect, useBimHint } from "../features/building/BimField";
 import { MANAGEMENT_LABELS } from "../lib/status";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Modal } from "./Modal";
@@ -37,6 +38,7 @@ const EMPTY: Values = {
 
 export interface DeviceDraft extends Partial<Values> {
   rtsp_url?: string;
+  bim_global_id?: string;
 }
 
 interface Props {
@@ -57,6 +59,9 @@ export function DeviceForm({ device, draft, onClose, onSaved }: Props) {
   const [values, setValues] = useState(initial);
   // undefined：不變更；null：清除；字串：新網址
   const [rtsp, setRtsp] = useState<string | null | undefined>(device ? undefined : (draft?.rtsp_url ?? ""));
+  const initialBim = device?.bim_global_id ?? draft?.bim_global_id ?? null;
+  const [bim, setBim] = useState(initialBim);
+  const bimHint = useBimHint(bim);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
@@ -65,7 +70,7 @@ export function DeviceForm({ device, draft, onClose, onSaved }: Props) {
   const toast = useToast();
   const id = useId();
 
-  const dirty = rtsp !== (device ? undefined : (draft?.rtsp_url ?? "")) || values !== initial;
+  const dirty = rtsp !== (device ? undefined : (draft?.rtsp_url ?? "")) || bim !== initialBim || values !== initial;
   const requestClose = () => (dirty && !save.isPending ? setConfirmingDiscard(true) : onClose());
 
   function showErrors(fields: Record<string, string>, message: string) {
@@ -90,6 +95,7 @@ export function DeviceForm({ device, draft, onClose, onSaved }: Props) {
     const input: DeviceInput = { ...values };
     const url = typeof rtsp === "string" ? rtsp.trim() : rtsp;
     if (url || url === null) input.rtsp_url = url;
+    if (bim !== (device?.bim_global_id ?? null)) input.bim_global_id = bim;
     try {
       const saved = await save.mutateAsync({ id: device?.id, input });
       toast(device ? `已儲存「${saved.name}」` : `已新增「${saved.name}」`);
@@ -150,6 +156,9 @@ export function DeviceForm({ device, draft, onClose, onSaved }: Props) {
                 </select>
               )}
             </Field>
+            <Field id={`${id}-bim`} label="3D 對應" hint={bimHint} error={fieldErrors.bim_global_id}>
+              {(props) => <BimSelect control={props} device={device} value={bim} onChange={setBim} />}
+            </Field>
           </fieldset>
           <fieldset>
             <legend>連線</legend>
@@ -189,7 +198,7 @@ export function DeviceForm({ device, draft, onClose, onSaved }: Props) {
   );
 }
 
-interface ControlProps {
+export interface ControlProps {
   id: string;
   "aria-invalid": boolean;
   "aria-describedby": string | undefined;

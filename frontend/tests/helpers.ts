@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import AxeBuilder from "@axe-core/playwright";
 import { type APIRequestContext, expect, type Page, test as base } from "@playwright/test";
 import type { Device, DeviceInput } from "../src/api/types";
 
@@ -155,6 +156,14 @@ export async function expectColor(page: Page, selector: string, [r, g, b]: [numb
       { timeout },
     )
     .toBe("符合");
+}
+
+/** 沒有水平捲動，且沒有 serious 以上的無障礙問題。 */
+export async function expectAccessibleLayout(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  const serious = violations.filter(({ impact }) => impact === "serious" || impact === "critical");
+  expect(serious.map(({ id, nodes }) => `${id}: ${nodes[0].html}`)).toEqual([]);
 }
 
 export function compose(...args: string[]): string {

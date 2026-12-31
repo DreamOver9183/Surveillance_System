@@ -1,6 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { expect, test, tile } from "./helpers";
+import { expect, expectAccessibleLayout, test, tile } from "./helpers";
 
 const PAGES = [
   { path: "/", heading: "監看牆" },
@@ -60,23 +59,17 @@ for (const { path, heading } of PAGES) {
       await page.goto(path);
       await expect(page.getByText("大廳").first()).toBeVisible();
 
-      const check = async () => {
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-        const { violations } = await new AxeBuilder({ page }).analyze();
-        const serious = violations.filter(({ impact }) => impact === "serious" || impact === "critical");
-        expect(serious.map(({ id, nodes }) => `${id}: ${nodes[0].html}`)).toEqual([]);
-      };
-      await check();
+      await expectAccessibleLayout(page);
 
       // 詳細資訊與表單開啟時也要成立
       await (path === "/" ? tile(page, "大廳") : page.getByRole("button", { name: "大廳", exact: true })).click();
       await expect(page.getByRole("heading", { level: 2, name: "大廳" })).toBeVisible();
       await page.waitForTimeout(300);
-      await check();
+      await expectAccessibleLayout(page);
       await page.getByRole("button", { name: /^編輯(裝置)?$/ }).click();
       await expect(page.getByRole("dialog", { name: "編輯「大廳」" })).toBeVisible();
       await page.waitForTimeout(300);
-      await check();
+      await expectAccessibleLayout(page);
     });
   }
 }

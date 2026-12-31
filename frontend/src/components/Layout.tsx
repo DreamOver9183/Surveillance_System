@@ -1,8 +1,9 @@
-import { LayoutGrid, List } from "lucide-react";
+import { Building2, LayoutGrid, List } from "lucide-react";
 import { NavLink, Outlet } from "react-router-dom";
 
 const PAGES = [
   { to: "/", label: "監看牆", icon: LayoutGrid },
+  { to: "/floors", label: "3D 樓層", icon: Building2 },
   { to: "/devices", label: "裝置管理", icon: List },
 ];
 
