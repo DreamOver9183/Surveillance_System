@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.12-slim AS base
 
 WORKDIR /app
 
@@ -12,7 +12,18 @@ RUN apt-get update \
 COPY requirements.txt .
 RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
 
+# 測試映像：docker compose --profile test run --rm --build backend-test
+FROM base AS test
+COPY requirements-dev.txt .
+RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-dev.txt
 COPY app ./app
+COPY scripts ./scripts
+COPY tests ./tests
+CMD ["pytest", "-q"]
+
+FROM base AS runtime
+COPY app ./app
+COPY scripts ./scripts
 
 EXPOSE 8000
 

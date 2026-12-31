@@ -7,7 +7,7 @@ export default defineConfig({
     timeout: 10_000,
   },
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL: process.env.E2E_BASE_URL ?? "http://localhost:13000",
     trace: "on-first-retry",
     screenshot: "only-on-failure",
     video: "retain-on-failure",

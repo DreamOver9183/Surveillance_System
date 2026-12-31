@@ -1,0 +1,10 @@
+# 以 repo 根目錄為 context 的映像（camera_agent）用：避免金鑰與大檔進入映像
+**/.env
+**/.env.*
+!**/.env.example
+.git
+**/node_modules
+**/.venv
+**/dist
+**/__pycache__
+**/test-results

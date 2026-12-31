@@ -1,0 +1,70 @@
+# 隔離的 E2E 環境，不會碰到正式的資料庫與 port：
+#   docker compose -p surv-e2e -f docker-compose.yml -f docker-compose.e2e.yml --profile agent up --build -d --wait
+services:
+  db:
+    volumes: !reset []
+    tmpfs:
+      - /var/lib/postgresql/data
+
+  backend:
+    environment:
+      CAMERA_RTSP_URL: rtsp://rtsp-test:8554/cam1
+      PUBLIC_API_BASE_URL: http://localhost:18000
+    depends_on:
+      rtsp-test:
+        condition: service_healthy
+    ports: !override
+      - "127.0.0.1:18000:8000"
+
+  frontend:
+    build:
+      args:
+        VITE_API_BASE_URL: http://localhost:18000
+    ports: !override
+      - "127.0.0.1:13000:80"
+
+  agent:
+    environment:
+      GOOGLE_API_KEY: e2e-fake-key
+    ports: !override
+      - "127.0.0.1:18501:8501"
+
+  rtsp-test:
+    build:
+      context: ./e2e/rtsp
+    healthcheck:
+      test: ["CMD-SHELL", "for c in cam1 cam15; do timeout 5 ffprobe -v error -rtsp_transport tcp rtsp://localhost:8554/$$c || exit 1; done"]
+      interval: 5s
+      timeout: 12s
+      retries: 12
+
+  rtsp-cam2:
+    build:
+      context: ./e2e/rtsp
+    entrypoint:
+      - ffmpeg
+      - -nostdin
+      - -loglevel
+      - error
+      - -re
+      - -stream_loop
+      - "-1"
+      - -i
+      - /media/cam2.mp4
+      - -c
+      - copy
+      - -f
+      - rtsp
+      - -rtsp_transport
+      - tcp
+      - rtsp://rtsp-test:8554/cam2
+    restart: on-failure
+    stop_grace_period: 2s
+    depends_on:
+      rtsp-test:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 5 ffprobe -v error -rtsp_transport tcp rtsp://rtsp-test:8554/cam2"]
+      interval: 5s
+      timeout: 8s
+      retries: 12

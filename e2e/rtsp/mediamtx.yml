@@ -1,0 +1,30 @@
+logLevel: warn
+rtsp: yes
+rtspAddress: :8554
+rtmp: no
+hls: no
+webrtc: no
+srt: no
+
+pathDefaults:
+  runOnInit: ffmpeg -nostdin -loglevel error -re -stream_loop -1 -i /media/$MTX_PATH.mp4 -c copy -f rtsp -rtsp_transport tcp rtsp://localhost:$RTSP_PORT/$MTX_PATH
+  runOnInitRestart: yes
+
+paths:
+  # cam2 由獨立服務 rtsp-cam2 推送，測試可以單獨停掉它來模擬斷線
+  cam2:
+    runOnInit: ""
+  cam1:
+  cam3:
+  cam4:
+  cam5:
+  cam6:
+  cam7:
+  cam8:
+  cam9:
+  cam10:
+  cam11:
+  cam12:
+  cam13:
+  cam14:
+  cam15:
