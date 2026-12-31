@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { messageOf } from "../../api/errors";
 import { useSaveDevice } from "../../api/queries";
 import { type Camera, type Device, toInput } from "../../api/types";
-import { ConnectionLabel } from "../../components/StatusLabel";
+import { ConnectionLabel } from "../cameras/StatusLabel";
 import { useToast } from "../../components/Toast";
 import type { CameraMeta, Metadata } from "./types";
 

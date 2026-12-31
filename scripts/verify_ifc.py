@@ -16,7 +16,7 @@ EXPECTED_MESHES = 90
 
 COMMAND = (
     "pip install -q --no-cache-dir --root-user-action=ignore --disable-pip-version-check"
-    " -r /src/tools/requirements.txt && python /src/tools/convert_ifc.py --out-dir /out"
+    " -r /src/requirements.txt && python /src/convert_ifc.py --out-dir /out"
 )
 
 
@@ -40,7 +40,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as out:
         command = [
             "docker", "run", "--rm",
-            "-v", f"{ROOT / 'week13_smartbuilding-lab'}:/src:ro", "-v", f"{out}:/out",
+            "-v", f"{ROOT / 'tools/ifc'}:/src:ro", "-v", f"{out}:/out",
             "-e", "PYTHONDONTWRITEBYTECODE=1", IMAGE, "sh", "-c", COMMAND,
         ]  # fmt: skip
         result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")

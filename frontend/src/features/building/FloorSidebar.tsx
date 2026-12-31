@@ -1,6 +1,6 @@
 import { Link2Off } from "lucide-react";
 import type { Camera } from "../../api/types";
-import { ConnectionLabel } from "../../components/StatusLabel";
+import { ConnectionLabel } from "../cameras/StatusLabel";
 import type { Metadata } from "./types";
 import { useViewStore } from "./viewStore";
 

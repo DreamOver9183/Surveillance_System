@@ -1,8 +1,8 @@
 import { ScanFace } from "lucide-react";
 import { useRef } from "react";
-import type { Camera } from "../api/types";
-import { useInView, usePageVisible, useSnapshot } from "../lib/hooks";
-import { connectionOf, formatTime } from "../lib/status";
+import type { Camera } from "../../api/types";
+import { useInView, usePageVisible, useSnapshot } from "../../lib/hooks";
+import { connectionOf, formatTime } from "../../lib/status";
 import { ConnectionLabel } from "./StatusLabel";
 
 interface Props {

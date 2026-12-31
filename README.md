@@ -92,10 +92,11 @@ Agent ────────────(/mcp/)──────────�
 | 路徑 | 內容 |
 | :-- | :-- |
 | `backend/app/` | API、MCP、串流與資料庫遷移 |
-| `frontend/src/` | 操作介面；3D 樓層在 `features/building/` |
+| `frontend/src/` | 操作介面；攝影機功能在 `features/cameras/`，3D 樓層在 `features/building/`，共用元件在 `components/` |
 | `camera_agent/` | ADK Agent |
-| `week13_smartbuilding-lab/` | IFC 原始檔與轉檔工具，用法見該資料夾的 README |
+| `tools/ifc/` | 3D 模型的 IFC 原始檔與轉檔工具 |
 | `e2e/`、`scripts/` | 測試用 RTSP 伺服器與整合檢查 |
+| `docs/week13/` | 3D 檢視器的原始課程作業文件，只供參考 |
 
 ## 效能
 
@@ -189,7 +190,7 @@ docker compose cp yolov8n-face.pt backend:/app/models/yolov8n-face.pt
 
 ### 更新 3D 模型
 
-見 [week13_smartbuilding-lab/README.md](week13_smartbuilding-lab/README.md)。
+見 [tools/ifc/README.md](tools/ifc/README.md)。
 
 ## 開發與測試
 

@@ -1,6 +1,6 @@
 import { CircleCheck, CircleMinus, Loader, TriangleAlert, Wrench } from "lucide-react";
-import type { Camera } from "../api/types";
-import { connectionOf } from "../lib/status";
+import type { Camera } from "../../api/types";
+import { connectionOf } from "../../lib/status";
 
 const ICONS = { ok: CircleCheck, busy: Loader, bad: TriangleAlert, idle: CircleMinus };
 

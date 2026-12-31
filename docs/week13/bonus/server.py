@@ -6,8 +6,8 @@ Endpoints:
     GET /api/cameras/{global_id}    — single camera by IFC GlobalId
     GET /api/health                 — quick liveness probe + cache state
 
-Run (from project root):
-    .venv/bin/python -m uvicorn server:app --reload --port 8000 --app-dir bonus
+Run (from docs/week13; needs tools/ifc/requirements.txt):
+    python -m uvicorn server:app --reload --port 8001 --app-dir bonus
 """
 from __future__ import annotations
 
@@ -20,12 +20,12 @@ import ifcopenshell
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
-# Re-use the IFC→metadata logic that lives in tools/convert_ifc.py
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "tools"))
+# Re-use the IFC→metadata logic that lives in tools/ifc/convert_ifc.py
+IFC_TOOL = Path(__file__).resolve().parents[3] / "tools" / "ifc"
+sys.path.insert(0, str(IFC_TOOL))
 from convert_ifc import build_metadata  # noqa: E402
 
-IFC_PATH = ROOT / "smart_building.ifc"
+IFC_PATH = IFC_TOOL / "smart_building.ifc"
 
 app = FastAPI(title="Smart Building Metadata API", version="0.1.0")
 

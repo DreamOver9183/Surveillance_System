@@ -3,14 +3,14 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useCameras } from "../api/queries";
 import type { Camera } from "../api/types";
-import { CameraTile } from "../components/CameraTile";
+import { CameraTile } from "../features/cameras/CameraTile";
 import { DetailSurface } from "../components/DetailSurface";
-import { DetectionControl } from "../components/DetectionControl";
-import { LiveView } from "../components/LiveView";
+import { DetectionControl } from "../features/cameras/DetectionControl";
+import { LiveView } from "../features/cameras/LiveView";
 import { SearchField } from "../components/SearchField";
 import { EmptyState, LoadState, StaleBanner } from "../components/States";
-import { ConnectionLabel } from "../components/StatusLabel";
-import { useDeviceDialogs } from "../components/useDeviceDialogs";
+import { ConnectionLabel } from "../features/cameras/StatusLabel";
+import { useDeviceDialogs } from "../features/cameras/useDeviceDialogs";
 import { connectionOf, formatTime, type Group, MANAGEMENT_LABELS, matches, sortCameras } from "../lib/status";
 
 const FILTERS: { value: Group | "all"; label: string }[] = [

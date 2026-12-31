@@ -2,7 +2,7 @@
 
 把 `smart_building.ifc` 轉成主前端「3D 樓層」頁使用的模型與資料。
 
-原本獨立的 3D 檢視器已併入主前端（`frontend/src/features/building/`）。要查看原始版本，請取出 git tag `pre-refactor`。
+原本獨立的 3D 檢視器已併入主前端（`frontend/src/features/building/`）。要查看原始版本，請取出 git commit `6634b76c`。
 
 ## 重新轉檔
 
@@ -11,8 +11,8 @@
 ```powershell
 python -m venv .venv
 .venv\Scripts\activate
-pip install -r tools/requirements.txt
-python tools/convert_ifc.py
+pip install -r requirements.txt
+python convert_ifc.py
 ```
 
 預設會更新 `frontend/public/building/` 的兩個檔案。加上 `--out-dir <資料夾>` 可輸出到其他位置。
@@ -28,7 +28,4 @@ python tools/convert_ifc.py
 
 在 repo 根目錄執行 `python scripts/verify_ifc.py`，會在乾淨的容器內重新轉檔，並與版控中的檔案比對。需要 Docker 與網路。
 
-## 其他內容
-
-- `bonus/`：以 FastAPI 從 IFC 即時提供 metadata 的範例，主系統沒有使用。
-- `spec_prompt.md`、`AGENTIC_GUIDE.md`、`SUBMISSION.md`、`bonus/BONUS.md`：原課程作業文件，其中的路徑與指令描述的是併入前的專案。
+原始課程作業的文件在 [docs/week13](../../docs/week13/README.md)。

@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { useDeleteDevice } from "../api/queries";
-import type { Device } from "../api/types";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { useDeleteDevice } from "../../api/queries";
+import type { Device } from "../../api/types";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { type DeviceDraft, DeviceForm } from "./DeviceForm";
-import { useToast } from "./Toast";
+import { useToast } from "../../components/Toast";
 
 type Dialog =
   | { kind: "create"; draft?: DeviceDraft }

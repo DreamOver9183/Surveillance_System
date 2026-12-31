@@ -1,4 +1,4 @@
-/** 由 week13_smartbuilding-lab/tools/convert_ifc.py 從 IFC 產生 */
+/** 由 tools/ifc/convert_ifc.py 從 IFC 產生 */
 export type WallMode = "solid" | "translucent" | "wireframe";
 
 export interface CameraMeta {

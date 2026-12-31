@@ -6,8 +6,8 @@ Output:
 
 預設輸出到主前端的 frontend/public/building/，供「3D 樓層」頁使用。
 
-Run (from week13_smartbuilding-lab):
-    python tools/convert_ifc.py [--out-dir DIR]
+Run (from tools/ifc):
+    python convert_ifc.py [--out-dir DIR]
 """
 from __future__ import annotations
 
@@ -23,9 +23,9 @@ import numpy as np
 import trimesh
 
 
-ROOT = Path(__file__).resolve().parent.parent
-IFC_PATH = ROOT / "smart_building.ifc"
-DEFAULT_OUT_DIR = ROOT.parent / "frontend" / "public" / "building"
+HERE = Path(__file__).resolve().parent
+IFC_PATH = HERE / "smart_building.ifc"
+DEFAULT_OUT_DIR = HERE.parent.parent / "frontend" / "public" / "building"
 
 
 def kind_from_element(element) -> str | None:

@@ -1,6 +1,6 @@
 import { useCameras } from "../../api/queries";
 import type { Device } from "../../api/types";
-import type { ControlProps } from "../../components/DeviceForm";
+import type { ControlProps } from "../cameras/DeviceForm";
 import { useBuilding } from "./useBuilding";
 
 export function useBimHint(value: string | null): string {

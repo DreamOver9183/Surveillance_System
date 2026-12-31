@@ -6,8 +6,8 @@ import type { Camera } from "../api/types";
 import { DetailSurface } from "../components/DetailSurface";
 import { SearchField } from "../components/SearchField";
 import { EmptyState, LoadState, StaleBanner } from "../components/States";
-import { ConnectionLabel } from "../components/StatusLabel";
-import { useDeviceDialogs } from "../components/useDeviceDialogs";
+import { ConnectionLabel } from "../features/cameras/StatusLabel";
+import { useDeviceDialogs } from "../features/cameras/useDeviceDialogs";
 import { MANAGEMENT_LABELS, matches } from "../lib/status";
 
 export function DevicesPage() {

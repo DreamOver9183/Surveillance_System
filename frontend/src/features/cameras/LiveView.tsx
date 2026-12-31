@@ -1,11 +1,11 @@
 import { Maximize, RotateCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { streamUrl } from "../api/client";
-import { messageOf } from "../api/errors";
-import { useCameras, useReconnect } from "../api/queries";
-import type { Camera } from "../api/types";
-import { toggleFullscreen, usePageVisible } from "../lib/hooks";
-import { connectionOf, formatTime } from "../lib/status";
+import { streamUrl } from "../../api/client";
+import { messageOf } from "../../api/errors";
+import { useCameras, useReconnect } from "../../api/queries";
+import type { Camera } from "../../api/types";
+import { toggleFullscreen, usePageVisible } from "../../lib/hooks";
+import { connectionOf, formatTime } from "../../lib/status";
 
 const MAX_RETRY_DELAY = 10_000;
 const CHECK_INTERVAL = 2_000;

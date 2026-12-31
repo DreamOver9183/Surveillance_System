@@ -1,7 +1,7 @@
 import { TriangleAlert } from "lucide-react";
-import { messageOf } from "../api/errors";
-import { useSetDetection } from "../api/queries";
-import type { Camera } from "../api/types";
+import { messageOf } from "../../api/errors";
+import { useSetDetection } from "../../api/queries";
+import type { Camera } from "../../api/types";
 
 const STATUS_TEXT = { off: "關閉", loading: "正在載入模型", running: "偵測中", error: "偵測失敗" };
 

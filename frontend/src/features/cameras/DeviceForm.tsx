@@ -1,12 +1,12 @@
 import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
-import { ApiError, messageOf } from "../api/errors";
-import { useCameras, useSaveDevice } from "../api/queries";
-import type { Device, DeviceInput, DeviceStatus } from "../api/types";
-import { BimSelect, useBimHint } from "../features/building/BimField";
-import { MANAGEMENT_LABELS } from "../lib/status";
-import { ConfirmDialog } from "./ConfirmDialog";
-import { Modal } from "./Modal";
-import { useToast } from "./Toast";
+import { ApiError, messageOf } from "../../api/errors";
+import { useCameras, useSaveDevice } from "../../api/queries";
+import type { Device, DeviceInput, DeviceStatus } from "../../api/types";
+import { BimSelect, useBimHint } from "../building/BimField";
+import { MANAGEMENT_LABELS } from "../../lib/status";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { Modal } from "../../components/Modal";
+import { useToast } from "../../components/Toast";
 
 const TEXT_FIELDS = {
   name: { label: "名稱", hint: "" },

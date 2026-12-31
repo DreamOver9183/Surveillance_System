@@ -4,7 +4,7 @@ import { useCameras } from "../api/queries";
 import type { Camera } from "../api/types";
 import { DetailSurface } from "../components/DetailSurface";
 import { EmptyState, LoadState, StaleBanner } from "../components/States";
-import { useDeviceDialogs } from "../components/useDeviceDialogs";
+import { useDeviceDialogs } from "../features/cameras/useDeviceDialogs";
 import { FloorSidebar } from "../features/building/FloorSidebar";
 import { PropertyPanel } from "../features/building/PropertyPanel";
 import type { CameraMeta } from "../features/building/types";
