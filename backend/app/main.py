@@ -21,6 +21,7 @@ from .errors import (
 )
 from .mcp_app import create_mcp
 from .models import Device
+from .request_guard import RequestGuard
 from .services.devices import DeviceService
 from .streaming import StreamManager
 
@@ -85,6 +86,12 @@ def create_app(settings: Settings | None = None, stream_service=None) -> FastAPI
         allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
+    )
+    # 最後加入的在最外層，所有路由（含 /mcp）都先經過檢查
+    app.add_middleware(
+        RequestGuard,
+        allowed_hosts=[host.strip() for host in settings.allowed_hosts.split(",") if host.strip()],
+        allowed_origins=DEV_ORIGINS,
     )
     app.add_exception_handler(DeviceError, _handle_device_error)
     app.add_exception_handler(RequestValidationError, _handle_request_validation)

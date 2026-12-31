@@ -18,6 +18,7 @@ services:
       context: ./backend
       target: runtime
     environment:
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
       CAMERA_RTSP_URL: ${CAMERA_RTSP_URL-rtsp://host.docker.internal:554/live}
       CAMERA_STREAM_FPS: 30
       # 帳密由 libpq 讀取 PG* 變數，密碼含特殊字元時不必做 URL 編碼

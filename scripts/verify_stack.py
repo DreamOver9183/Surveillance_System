@@ -15,6 +15,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 COLORS = dict(line.split() for line in (ROOT / "e2e/rtsp/colors.txt").read_text().splitlines())
@@ -257,6 +258,24 @@ def check_access(stack: Stack) -> None:
 
     stack.check("CORS 只允許 Vite 開發伺服器", cors)
 
+    def cross_site():
+        """模擬惡意網頁：text/plain 不會先發預檢請求，瀏覽器會直接送出。"""
+        call = {"name": "delete_camera", "arguments": {"device_id": 0}}
+        body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": call}
+        host = urlsplit(stack.web).netloc
+        cases = {
+            "其他網站": ({"Origin": "https://evil.example"}, 403),
+            "DNS rebinding": ({"Origin": "http://evil.example", "Host": "evil.example"}, 421),
+            "本系統": ({"Origin": f"http://{host}"}, 200),
+        }
+        actual = {}
+        for label, (headers, _) in cases.items():
+            headers = {"Content-Type": "text/plain", **headers}
+            actual[label] = stack.request("POST", f"{stack.web}/api/mcp", headers=headers, body=body)[0]
+        return actual == {label: expected for label, (_, expected) in cases.items()}, str(actual)
+
+    stack.check("拒絕其他網站送來的寫入請求", cross_site)
+
 
 def check_agent(stack: Stack) -> None:
     for host, expected in (("backend:8000", 200), ("evil.example", 421)):
@@ -272,6 +291,19 @@ def check_agent(stack: Stack) -> None:
         return result["tools"] == EXPECTED_TOOLS and result["devices"] > 0, str(result)
 
     stack.check("Agent 用 McpToolset 列出並呼叫工具", tools)
+
+    def cross_site():
+        host = stack.run("port", "agent", "8501").strip()
+        cases = {
+            "其他網站": ({"Origin": "https://evil.example"}, 403),
+            "DNS rebinding": ({"Origin": "http://evil.example", "Host": "evil.example"}, 403),
+            "自己的介面": ({"Origin": f"http://{host}"}, 200),
+        }
+        url = f"http://{host}/apps/camera_agent/users/verify/sessions"
+        actual = {label: stack.request("POST", url, body={}, headers=h)[0] for label, (h, _) in cases.items()}
+        return actual == {label: expected for label, (_, expected) in cases.items()}, str(actual)
+
+    stack.check("Agent 拒絕其他網站送來的請求", cross_site)
 
     def no_env_file():
         found = stack.run("exec", "-T", "agent", "find", "/", "-xdev", "-name", ".env", "-type", "f").split()

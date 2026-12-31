@@ -15,6 +15,8 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/building_monitor"
     public_api_base_url: str = "http://localhost:8000"
+    # 除了 localhost 與 IP 位址以外，允許用來連線的主機名稱，以逗號分隔
+    allowed_hosts: str = ""
 
     # 裝置沒填自己的 rtsp_url 時沿用；空字串代表沒有共用來源
     camera_rtsp_url: str = "rtsp://localhost:554/live"

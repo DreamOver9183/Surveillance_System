@@ -1,3 +1,4 @@
+import json
 import threading
 
 import pytest
@@ -131,6 +132,67 @@ def test_mcp_accepts_only_known_hosts(client):
 
     assert [status(h) for h in ("localhost:8000", "127.0.0.1:8000", "[::1]:8000", "backend:8000")] == [200] * 4
     assert status("evil.example") == 421
+
+
+def _simple_delete(client, device_id, path, **headers):
+    """瀏覽器不必預檢就能跨站送出的刪除請求。"""
+    if path == "/api/mcp":
+        call = {"name": "delete_camera", "arguments": {"device_id": device_id}}
+        body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": call})
+        return client.post(path, content=body, headers={"Content-Type": "text/plain", **headers})
+    return client.delete(f"{path}/{device_id}", headers=headers)
+
+
+@pytest.mark.parametrize("path", ["/api/mcp", "/api/devices"])
+@pytest.mark.parametrize(
+    ("headers", "expected"),
+    [
+        ({"Origin": "https://evil.example"}, 403),
+        ({"Origin": "null"}, 403),  # 沙盒 iframe
+        ({"Origin": "http://localhost:9999"}, 403),  # 本機的其他網站
+        ({"Origin": "http://localhost:8000.evil.example"}, 403),
+        ({"Origin": "http://evil.example:8000", "Host": "evil.example:8000"}, 421),  # DNS rebinding
+        ({"Host": "127.0.0.1.evil.example"}, 421),
+        ({"Host": "[bad"}, 421),
+    ],
+)
+def test_other_websites_cannot_change_anything(client, add_device, path, headers, expected):
+    device_id = add_device(1)
+    assert _simple_delete(client, device_id, path, **headers).status_code == expected
+    assert client.get(f"/api/devices/{device_id}").status_code == 200
+
+
+@pytest.mark.parametrize("path", ["/api/mcp", "/api/devices"])
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {},  # Agent 與命令列工具不帶 Origin
+        {"Origin": "http://localhost:8000"},
+        {"Origin": "http://localhost:5173"},  # Vite 開發伺服器
+        {"Origin": "http://192.168.1.20:3000", "Host": "192.168.1.20:3000"},  # 開放區網後以 IP 連線
+        {"Origin": "http://[::1]:3000", "Host": "[::1]:3000"},
+    ],
+)
+def test_own_pages_and_tools_can_make_changes(client, add_device, path, headers):
+    device_id = add_device(1)
+    assert _simple_delete(client, device_id, path, **headers).status_code in (200, 204)
+    assert client.get(f"/api/devices/{device_id}").status_code == 404
+
+
+def test_other_websites_cannot_read_through_dns_rebinding(client):
+    assert client.get("/api/devices", headers={"Host": "evil.example"}).status_code == 421
+
+
+def test_extra_host_names_can_be_allowed(db, streams):
+    from fastapi.testclient import TestClient
+
+    from app.config import Settings
+    from app.main import create_app
+
+    app = create_app(Settings(allowed_hosts="Monitor.lan, other"), streams)
+    with TestClient(app, base_url="http://monitor.lan:3000") as client:
+        assert client.get("/api/devices").status_code == 200
+        assert client.get("/api/devices", headers={"Host": "evil.example"}).status_code == 421
 
 
 @pytest.mark.parametrize("stored", ["aa:bb:cc:dd:ee:ff", "AA-BB-CC-DD-EE-FF", "aabbccddeeff"])

@@ -13,4 +13,4 @@ WORKDIR /app
 
 EXPOSE 8501
 
-CMD ["adk", "web", "--host", "0.0.0.0", "--port", "8501", "camera_agent"]
+CMD ["python", "-m", "camera_agent.serve"]
