@@ -70,7 +70,7 @@ camera_agent\.venv\Scripts\adk web --port 8501 camera_agent
 
 ## MCP
 
-MCP 用戶端請連 `http://localhost:8000/mcp/`，結尾的斜線不可省略。`.gemini/settings.json` 已為 Gemini CLI 設定好。另有 `/api/mcp` 供只會送單次 JSON-RPC 請求的舊用戶端使用。
+MCP 用戶端請連 `http://localhost:8000/mcp/`，結尾的斜線不可省略。另有 `/api/mcp` 供只會送單次 JSON-RPC 請求的舊用戶端使用。
 
 工具有 `list_camera_status`、`get_camera_info`、`create_camera`、`delete_camera`、`get_face_detection_summary`。
 
