@@ -3,12 +3,12 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: building_monitor
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d building_monitor"]
+      test: ["CMD-SHELL", "pg_isready -d building_monitor"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -18,9 +18,12 @@ services:
       context: ./backend
       target: runtime
     environment:
-      CAMERA_RTSP_URL: rtsp://host.docker.internal:554/live
+      CAMERA_RTSP_URL: ${CAMERA_RTSP_URL-rtsp://host.docker.internal:554/live}
       CAMERA_STREAM_FPS: 30
-      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/building_monitor
+      # 帳密由 libpq 讀取 PG* 變數，密碼含特殊字元時不必做 URL 編碼
+      DATABASE_URL: postgresql+psycopg://db:5432/building_monitor
+      PGUSER: ${POSTGRES_USER:-postgres}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-postgres}
       FACE_DETECTION_FPS: 5
       PUBLIC_API_BASE_URL: http://localhost:8000
     extra_hosts:
@@ -40,13 +43,11 @@ services:
       retries: 12
       start_period: 20s
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
 
   frontend:
     build:
       context: ./frontend
-      args:
-        VITE_API_BASE_URL: http://localhost:8000
     depends_on:
       - backend
     healthcheck:
@@ -55,7 +56,7 @@ services:
       timeout: 3s
       retries: 6
     ports:
-      - "3000:80"
+      - "127.0.0.1:3000:80"
 
   agent:
     profiles:
@@ -65,12 +66,12 @@ services:
       dockerfile: camera_agent/Dockerfile
     environment:
       AGENT_MODEL: gemini-3.1-flash-lite
-      GOOGLE_API_KEY: ${GOOGLE_API_KEY}
-      MCP_SERVER_URL: http://backend:8000/mcp
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      MCP_SERVER_URL: http://backend:8000/mcp/
     depends_on:
       - backend
     ports:
-      - "8501:8501"
+      - "127.0.0.1:8501:8501"
 
   # 測試專用，資料庫放在記憶體，與正式 volume 隔離
   backend-test:

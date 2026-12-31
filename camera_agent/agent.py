@@ -7,7 +7,8 @@ from google.adk.agents.llm_agent import LlmAgent
 from google.adk.tools.mcp_tool import McpToolset
 from google.adk.tools.mcp_tool.mcp_session_manager import StreamableHTTPConnectionParams
 
-load_dotenv(override=True)
+# 不覆蓋既有環境變數：本機讀 .env，容器內以 compose 的設定為準
+load_dotenv()
 
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
 if not GOOGLE_API_KEY:
@@ -15,7 +16,7 @@ if not GOOGLE_API_KEY:
 
 os.environ.setdefault("GOOGLE_API_KEY", GOOGLE_API_KEY)
 
-MCP_SERVER_URL = os.getenv("MCP_SERVER_URL", "http://localhost:8000/mcp")
+MCP_SERVER_URL = os.getenv("MCP_SERVER_URL", "http://localhost:8000/mcp/")
 AGENT_MODEL = os.getenv("AGENT_MODEL", "gemini-3.1-flash-lite")
 
 camera_mcp_toolset = McpToolset(

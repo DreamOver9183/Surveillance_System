@@ -8,6 +8,7 @@ from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import ValidationError
 
 from .errors import DeviceError, summarize_validation_error
@@ -16,6 +17,13 @@ from .services.devices import DeviceService
 
 SERVER_NAME = "week6-camera-mcp"
 SERVER_VERSION = "0.3.0"
+
+# 檢查 Host 以防 DNS rebinding。backend 是 compose 內 Agent 連線使用的主機名稱
+_LOCAL_HOSTS = ("localhost:*", "127.0.0.1:*", "[::1]:*")
+TRANSPORT_SECURITY = TransportSecuritySettings(
+    allowed_hosts=[*_LOCAL_HOSTS, "backend:*"],
+    allowed_origins=[f"http://{host}" for host in _LOCAL_HOSTS],
+)
 
 
 class CameraMCP(FastMCP):
@@ -35,7 +43,13 @@ class CameraMCP(FastMCP):
 
 
 def create_mcp(service_scope: Callable[[], AbstractContextManager[DeviceService]]) -> CameraMCP:
-    mcp = CameraMCP(SERVER_NAME, json_response=True, stateless_http=True, streamable_http_path="/")
+    mcp = CameraMCP(
+        SERVER_NAME,
+        json_response=True,
+        stateless_http=True,
+        streamable_http_path="/",
+        transport_security=TRANSPORT_SECURITY,
+    )
     mcp._mcp_server.version = SERVER_VERSION
 
     def describe(service: DeviceService, device) -> dict[str, Any]:

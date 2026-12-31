@@ -111,3 +111,21 @@ def test_docs_page_lists_endpoints(client):
     assert response.status_code == 200
     assert "/api/devices" in response.text
     assert "{{" not in response.text
+
+
+def test_only_the_dev_server_gets_cors_headers(client):
+    def allowed_origin(origin):
+        return client.get("/api/devices", headers={"Origin": origin}).headers.get("access-control-allow-origin")
+
+    assert allowed_origin("http://localhost:5173") == "http://localhost:5173"
+    assert allowed_origin("http://evil.example") is None
+
+
+def test_mcp_accepts_only_known_hosts(client):
+    def status(host):
+        body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+        headers = {"Accept": "application/json, text/event-stream", "Host": host}
+        return client.post("/mcp/", json=body, headers=headers).status_code
+
+    assert [status(h) for h in ("localhost:8000", "127.0.0.1:8000", "[::1]:8000", "backend:8000")] == [200] * 4
+    assert status("evil.example") == 421

@@ -35,7 +35,9 @@ class Stack:
             "-f", "docker-compose.yml", "-f", "docker-compose.e2e.yml", "--profile", "agent",
         ]  # fmt: skip
         self.failures: list[str] = []
-        self.api = "http://localhost:18000"
+        # 不用 localhost：Windows 會先試 ::1，每次連線多等約 2 秒
+        self.api = "http://127.0.0.1:18000"
+        self.web = "http://127.0.0.1:13000"
 
     def run(self, *args: str, compose: bool = True) -> str:
         command = [*self.compose, *args] if compose else list(args)
@@ -161,11 +163,122 @@ def check_graceful_stop(stack: Stack) -> None:
     stack.check("觀看中停止 backend：8 秒內且未被強制終止", stop)
 
 
+# 在 agent 容器內執行，經 compose 網路連到 backend
+MCP_INITIALIZE = """
+import json, sys, urllib.error, urllib.request
+body = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+    "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "verify", "version": "1"}}}
+request = urllib.request.Request("http://backend:8000/mcp/", json.dumps(body).encode(), {
+    "Content-Type": "application/json", "Accept": "application/json, text/event-stream", "Host": sys.argv[1]})
+try:
+    print(urllib.request.urlopen(request, timeout=10).status)
+except urllib.error.HTTPError as error:
+    print(error.code)
+"""
+
+AGENT_TOOLS = """
+import asyncio, json
+from camera_agent.agent import camera_mcp_toolset as toolset
+
+async def main():
+    tools = {tool.name: tool for tool in await toolset.get_tools()}
+    session = await toolset._mcp_session_manager.create_session()
+    result = await session.call_tool("list_camera_status", {})
+    data = json.loads(result.content[0].text)
+    print(json.dumps({"tools": sorted(tools), "devices": len(data["devices"])}))
+    await toolset.close()
+
+asyncio.run(main())
+"""
+
+EXPECTED_TOOLS = [
+    "create_camera", "delete_camera", "get_camera_info", "get_face_detection_summary", "list_camera_status",
+]  # fmt: skip
+
+
+def published_ports(stack: Stack, files: list[str]) -> list[str]:
+    output = stack.run("docker", "compose", *files, "--profile", "agent", "config", "--format", "json", compose=False)
+    return [
+        f"{name}={port.get('host_ip', '0.0.0.0')}:{port['published']}"
+        for name, service in json.loads(output)["services"].items()
+        for port in service.get("ports", [])
+        if "published" in port
+    ]
+
+
+def check_access(stack: Stack) -> None:
+    """只有本機連得進來，且瀏覽器只需要同源的 /api。"""
+    main_file = ["-f", "docker-compose.yml"]
+    for label, files in (("正式", main_file), ("測試", [*main_file, "-f", "docker-compose.e2e.yml"])):
+
+        def local_only(files=files):
+            ports = published_ports(stack, files)
+            return len(ports) == 3 and all("=127.0.0.1:" in port for port in ports), ", ".join(ports)
+
+        stack.check(f"{label}環境的 port 都只綁 127.0.0.1", local_only)
+
+    def running():
+        names = stack.run("ps", "--format", "json").splitlines()
+        bound = [p for line in names for p in json.loads(line)["Publishers"] or [] if p["PublishedPort"]]
+        return bound and all(p["URL"] == "127.0.0.1" for p in bound), f"{len(bound)} 個對外 port"
+
+    stack.check("執行中的容器都只綁 127.0.0.1", running)
+
+    def rest():
+        status, _, body = stack.request("GET", f"{stack.web}/api/devices")
+        return status == 200 and len(json.loads(body)) > 0, f"HTTP {status}"
+
+    stack.check("nginx 代理 REST", rest)
+
+    def mjpeg():
+        _, _, body = stack.request("GET", f"{stack.web}/api/devices")
+        device = next(item for item in json.loads(body) if item["status"] == "online")
+        frames, deadline = 0, time.monotonic() + 3
+        with urllib.request.urlopen(f"{stack.web}/api/devices/{device['id']}/stream", timeout=3) as feed:
+            while time.monotonic() < deadline:
+                frames += feed.read1(65536).count(b"Content-Type: image/jpeg")
+        return frames >= 75, f"3 秒內 {frames} 個影格"
+
+    stack.check("nginx 代理 MJPEG 不緩衝", mjpeg)
+
+    def cors():
+        header = "Access-Control-Allow-Origin"
+        _, allowed, _ = stack.request("GET", f"{stack.api}/api/devices", headers={"Origin": "http://localhost:5173"})
+        _, denied, _ = stack.request("GET", f"{stack.api}/api/devices", headers={"Origin": "http://evil.example"})
+        return allowed[header] == "http://localhost:5173" and denied[header] is None, f"未允許的來源：{denied[header]}"
+
+    stack.check("CORS 只允許 Vite 開發伺服器", cors)
+
+
+def check_agent(stack: Stack) -> None:
+    for host, expected in (("backend:8000", 200), ("evil.example", 421)):
+
+        def initialize(host=host, expected=expected):
+            status = int(stack.python("agent", MCP_INITIALIZE, host))
+            return status == expected, f"HTTP {status}"
+
+        stack.check(f"MCP initialize，Host 為 {host}", initialize)
+
+    def tools():
+        result = json.loads(stack.python("agent", AGENT_TOOLS).strip().splitlines()[-1])
+        return result["tools"] == EXPECTED_TOOLS and result["devices"] > 0, str(result)
+
+    stack.check("Agent 用 McpToolset 列出並呼叫工具", tools)
+
+    def no_env_file():
+        found = stack.run("exec", "-T", "agent", "find", "/", "-xdev", "-name", ".env", "-type", "f").split()
+        return not found, "找不到 .env" if not found else str(found)
+
+    stack.check("Agent 映像不含 .env", no_env_file)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--project", default="surv-e2e")
     stack = Stack(parser.parse_args().project)
 
+    check_access(stack)
+    check_agent(stack)
     check_sources(stack)
     check_graceful_stop(stack)
 

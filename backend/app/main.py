@@ -24,6 +24,9 @@ from .models import Device
 from .services.devices import DeviceService
 from .streaming import StreamManager
 
+# 正式環境由 nginx 同源代理，不需要 CORS；只有 Vite 開發伺服器會跨來源
+DEV_ORIGINS = ["http://localhost:5173"]
+
 _STATUS_CODES = {
     DeviceNotFound: 404,
     DuplicateDevice: 400,
@@ -78,7 +81,7 @@ def create_app(settings: Settings | None = None, stream_service=None) -> FastAPI
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=DEV_ORIGINS,
         allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
