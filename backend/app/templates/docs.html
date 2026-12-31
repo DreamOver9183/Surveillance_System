@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ title }} Docs</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", "Noto Sans TC", sans-serif;
+      background:
+        radial-gradient(circle at top right, rgba(160, 214, 202, 0.45), transparent 25%),
+        linear-gradient(135deg, #eef6f2 0%, #dbe7ee 100%);
+      color: #12303b;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    .page {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 32px 20px 56px;
+    }
+    .hero, .endpoint-card, .schema-box {
+      background: rgba(255,255,255,0.86);
+      border: 1px solid rgba(94,127,137,0.18);
+      border-radius: 24px;
+      box-shadow: 0 18px 45px rgba(40, 75, 82, 0.12);
+    }
+    .hero { padding: 28px; margin-bottom: 24px; }
+    h1, h2, p { margin-top: 0; }
+    .hero p { color: #47646d; }
+    .quick-links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+    .quick-links a {
+      display: inline-flex;
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: #e8f2f0;
+      color: #18404a;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .endpoint-list { display: grid; gap: 16px; margin-bottom: 24px; }
+    .endpoint-card { padding: 20px 22px; }
+    .endpoint-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+    .method {
+      display: inline-flex;
+      min-width: 72px;
+      justify-content: center;
+      border-radius: 999px;
+      padding: 6px 10px;
+      color: white;
+      font-weight: 700;
+    }
+    .method-get { background: #1f7c4d; }
+    .method-post { background: #12606d; }
+    .method-put { background: #9b6d13; }
+    .method-delete { background: #a33f2c; }
+    code {
+      padding: 2px 8px;
+      border-radius: 10px;
+      background: #f1f6f7;
+      font-family: Consolas, monospace;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin: 0;
+    }
+    dt {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #5c7881;
+      margin-bottom: 4px;
+    }
+    dd { margin: 0; color: #20414a; }
+    .schema-box { padding: 20px 22px; }
+    pre {
+      overflow-x: auto;
+      padding: 18px;
+      border-radius: 16px;
+      background: #0f2027;
+      color: #e8f6f3;
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <h1>{{ title }} 文件頁</h1>
+      <p>後端直接讀取 RTSP 串流，並可選擇在畫面上疊出 YOLO 輕量人臉偵測結果。</p>
+      <div class="quick-links">
+        <a href="/openapi.json" target="_blank" rel="noreferrer">OpenAPI JSON</a>
+        <a href="/health" target="_blank" rel="noreferrer">Health Check</a>
+        <a href="/api/devices" target="_blank" rel="noreferrer">Devices API</a>
+      </div>
+    </section>
+    <section class="endpoint-list">
+          {% for endpoint in endpoints %}
+          <article class="endpoint-card">
+            <div class="endpoint-head">
+              <span class="method method-{{ endpoint.method }}">{{ endpoint.method | upper }}</span>
+              <code>{{ endpoint.path }}</code>
+            </div>
+            <h2>{{ endpoint.summary }}</h2>
+            <p>{{ endpoint.description }}</p>
+            <dl class="meta-grid">
+              <div><dt>Tags</dt><dd>{{ endpoint.tags }}</dd></div>
+              <div><dt>Responses</dt><dd>{{ endpoint.responses }}</dd></div>
+            </dl>
+          </article>
+          {% endfor %}
+    </section>
+    <section class="schema-box">
+      <h2>OpenAPI 路徑摘要</h2>
+      <pre>{{ paths }}</pre>
+    </section>
+  </main>
+</body>
+</html>

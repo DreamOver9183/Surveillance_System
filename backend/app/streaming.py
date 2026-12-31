@@ -1,4 +1,3 @@
-import os
 import threading
 import time
 import urllib.request
@@ -8,26 +7,18 @@ import cv2
 import numpy as np
 from ultralytics import YOLO
 
-
-DEFAULT_RTSP_URL = "rtsp://localhost:554/live"
-DEFAULT_STREAM_FPS = 30
-DEFAULT_DETECTION_FPS = 5
-DEFAULT_FACE_MODEL_URL = (
-    "https://github.com/YapaLab/yolo-face/releases/download/1.0.0/yolov8n-face.pt"
-)
+from .config import Settings
+from .models import Device
+from .rtsp import mask_rtsp_url
 
 
 class RtspFaceStreamService:
-    def __init__(self):
-        self.rtsp_url = os.getenv("CAMERA_RTSP_URL", DEFAULT_RTSP_URL)
-        self.stream_fps = max(1, int(os.getenv("CAMERA_STREAM_FPS", str(DEFAULT_STREAM_FPS))))
-        self.detection_fps = max(
-            1, int(os.getenv("FACE_DETECTION_FPS", str(DEFAULT_DETECTION_FPS)))
-        )
-        self.model_url = os.getenv("YOLO_FACE_MODEL_URL", DEFAULT_FACE_MODEL_URL)
-        self.model_path = (
-            Path(__file__).resolve().parent.parent / "models" / Path(self.model_url).name
-        )
+    def __init__(self, settings: Settings):
+        self.rtsp_url = settings.camera_rtsp_url
+        self.stream_fps = max(1, settings.camera_stream_fps)
+        self.detection_fps = max(1, settings.face_detection_fps)
+        self.model_url = settings.yolo_face_model_url
+        self.model_path = settings.models_dir / Path(self.model_url).name
 
         self._frame = self._placeholder_frame("Waiting for RTSP stream")
         self._detections: list[tuple[int, int, int, int, float]] = []
@@ -63,17 +54,25 @@ class RtspFaceStreamService:
     def set_detection_enabled(self, device_id: int, enabled: bool):
         self._detection_enabled[device_id] = enabled
 
+    def sync(self, device: Device):
+        """裝置新增或修改後呼叫；非 online 的裝置不保留偵測。"""
+        if device.status != "online":
+            self.remove(device.id)
+
+    def remove(self, device_id: int):
+        self._detection_enabled.pop(device_id, None)
+
     def any_detection_enabled(self) -> bool:
-        return any(self._detection_enabled.values())
+        return any(list(self._detection_enabled.values()))
 
     def wait_for_next_frame(
         self,
         last_version: int,
         timeout: float = 1.0,
-    ) -> tuple[np.ndarray, list[tuple[int, int, int, int, float]], int]:
+    ) -> int:
         with self._condition:
             self._condition.wait_for(lambda: self._version > last_version, timeout=timeout)
-            return self._frame.copy(), list(self._detections), self._version
+            return self._version
 
     def latest_frame(self) -> tuple[np.ndarray, list[tuple[int, int, int, int, float]]]:
         with self._condition:
@@ -83,11 +82,10 @@ class RtspFaceStreamService:
         with self._condition:
             return len(self._detections)
 
-    def render_jpeg(self, device_name: str, device_id: int) -> bytes:
+    def render_jpeg(self, device_id: int) -> bytes:
         frame, detections = self.latest_frame()
         rendered = self._render_frame(
             frame=frame,
-            device_name=device_name,
             detections=detections,
             detection_enabled=self.is_detection_enabled(device_id),
         )
@@ -183,13 +181,12 @@ class RtspFaceStreamService:
         frame = np.full((720, 1280, 3), (18, 46, 57), dtype=np.uint8)
         self._draw_label(frame, "RTSP Camera", (28, 48), scale=1.1)
         self._draw_label(frame, message, (28, 96))
-        self._draw_label(frame, self.rtsp_url, (28, 144), color=(190, 225, 214))
+        self._draw_label(frame, mask_rtsp_url(self.rtsp_url) or "", (28, 144), color=(190, 225, 214))
         return frame
 
     def _render_frame(
         self,
         frame: np.ndarray,
-        device_name: str,
         detections: list[tuple[int, int, int, int, float]],
         detection_enabled: bool,
     ) -> np.ndarray:
