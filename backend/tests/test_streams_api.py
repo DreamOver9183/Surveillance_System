@@ -81,3 +81,11 @@ def test_summary_has_old_and_new_fields(client, add_device, streams):
     assert online["last_frame_at"].startswith("2023-11-14T")
     assert online["stream_version"] == "boot-1"
     assert offline["reason"] == "not_online" and offline["last_frame_at"] is None
+
+
+def test_snapshot_tells_camera_frames_from_placeholders(client, add_device, streams):
+    device_id = add_device(1)
+    path = f"/api/devices/{device_id}/snapshot"
+    assert client.get(path).headers["x-frame-live"] == "true"
+    streams.disconnected.add(device_id)
+    assert client.get(path).headers["x-frame-live"] == "false"

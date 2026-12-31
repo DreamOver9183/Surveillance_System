@@ -1,0 +1,40 @@
+:root {
+  color-scheme: dark;
+
+  /* 底色由深到淺：影像、頁面、面板、控制項 */
+  --screen: #101213;
+  --ground: #1a1d1f;
+  --panel: #23282a;
+  --control: #30373a;
+  --line: #40494d;
+  --field-line: #7d898e;
+
+  --text: #e9eceb;
+  --text-soft: #adb7b8;
+
+  /* 唯一的強調色，只用在選取、焦點與主要動作；避開綠、黃、紅以免與狀態混淆 */
+  --accent: #9fd0ff;
+  --on-accent: #10202e;
+
+  --ok: #7fd3a0;
+  --busy: #f0c75e;
+  --bad: #ff9a85;
+  --bad-ground: #3b2623;
+
+  --font: "Barlow Semi Condensed", "Microsoft JhengHei UI", "PingFang TC", "Noto Sans TC", sans-serif;
+  --size-s: 0.875rem;
+  --size-m: 1rem;
+  --size-l: 1.25rem;
+  --size-xl: 1.625rem;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2.5rem;
+
+  /* 影像接近直角，可操作的元件才有圓角 */
+  --radius-screen: 2px;
+  --radius-control: 6px;
+}

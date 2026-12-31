@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import threading
 from concurrent.futures import Future, ThreadPoolExecutor
+from typing import NamedTuple
 from weakref import WeakKeyDictionary
 
 import cv2
@@ -23,6 +24,12 @@ _REASON_TEXT = {
 }
 
 
+class Image(NamedTuple):
+    jpeg: bytes
+    # False 代表這是斷線時的說明圖，不是攝影機的畫面
+    live: bool
+
+
 class JpegEncoder:
     def __init__(self, workers: int = 4):
         self._executor = ThreadPoolExecutor(workers, thread_name_prefix="jpeg")
@@ -39,28 +46,29 @@ class JpegEncoder:
         reason = source.reason
         return ("frame", source.version) if reason is None else ("placeholder", reason)
 
-    async def encode(self, source: CameraSource, *, annotate: bool, width: int | None = None) -> bytes:
-        future = self._submit(source, annotate, width)
+    async def encode(self, source: CameraSource, *, annotate: bool, width: int | None = None) -> Image:
+        live, future = self._submit(source, annotate, width)
         # shield：某位觀看者離線時，不可取消其他人共用的編碼工作
-        return await asyncio.shield(asyncio.wrap_future(future))
+        return Image(await asyncio.shield(asyncio.wrap_future(future)), live)
 
-    def _submit(self, source: CameraSource, annotate: bool, width: int | None) -> Future[bytes]:
+    def _submit(self, source: CameraSource, annotate: bool, width: int | None) -> tuple[bool, Future[bytes]]:
         key = (annotate, width)
         with self._lock:
             token = self.token(source)
+            live = token[0] == "frame"
             entries = self._cache.setdefault(source, {})
             cached = entries.get(key)
             if cached and cached[0] == token:
-                return cached[1]
+                return live, cached[1]
             for stale in [k for k, (old, _) in entries.items() if old != token]:
                 del entries[stale]
-            if token[0] == "frame":
+            if live:
                 detections = list(source.detections) if annotate else []
                 future = self._executor.submit(render_frame, source.frame, detections, width)
             else:
                 future = self._executor.submit(render_placeholder, token[1], source.label, width)
             entries[key] = (token, future)
-            return future
+            return live, future
 
 
 def render_frame(frame: np.ndarray, detections: list[Detection], width: int | None) -> bytes:

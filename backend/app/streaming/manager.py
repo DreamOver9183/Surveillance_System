@@ -12,7 +12,7 @@ from typing import Any
 
 from ..config import Settings
 from .detector import Detector, DetectorWorker, YoloFaceDetector
-from .encoder import JpegEncoder
+from .encoder import Image, JpegEncoder
 from .source import CameraSource
 
 STOP_TIMEOUT_SECONDS = 3
@@ -199,7 +199,7 @@ class StreamManager:
 
     # ---- 影像 ----
 
-    async def snapshot(self, device_id: int, width: int | None = None) -> bytes:
+    async def snapshot(self, device_id: int, width: int | None = None) -> Image:
         with self._lock:
             source = self._source(device_id)
             annotate = device_id in source.detecting
@@ -231,7 +231,7 @@ class StreamManager:
                         pass
                     continue
 
-                payload = await self._encoder.encode(source, annotate=device_id in source.detecting)
+                payload = (await self._encoder.encode(source, annotate=device_id in source.detecting)).jpeg
                 # boundary 放在每格的結尾：瀏覽器收到下一個 boundary 才會畫出這一格
                 yield (
                     b"Content-Type: image/jpeg\r\nContent-Length: "

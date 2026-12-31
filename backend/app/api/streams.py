@@ -39,4 +39,6 @@ async def snapshot_device_feed(
         image = await request.app.state.streams.snapshot(device_id, width)
     except LookupError:  # 檢查之後、取圖之前裝置剛好被停用
         raise DeviceUnavailable("此裝置目前無法提供影像") from None
-    return Response(image, media_type="image/jpeg", headers=NO_CACHE)
+    # 斷線時回傳的是說明圖；前端據此保留攝影機真正的最後一格
+    headers = {**NO_CACHE, "X-Frame-Live": "true" if image.live else "false"}
+    return Response(image.jpeg, media_type="image/jpeg", headers=headers)

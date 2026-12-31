@@ -437,7 +437,7 @@ def test_one_frame_is_encoded_once_for_all_viewers(rig, monkeypatch):
 
     results = asyncio.run(run())
     assert isinstance(results[0], asyncio.CancelledError)
-    assert len({bytes(item) for item in results[1:]}) == 1
+    assert len({item.jpeg for item in results[1:]}) == 1
     assert len(calls) == 1
 
 
@@ -447,7 +447,7 @@ def test_snapshot_width(rig):
     assert r.connected(1)
 
     def size(width):
-        data = asyncio.run(r.manager.snapshot(1, width))
+        data = asyncio.run(r.manager.snapshot(1, width)).jpeg
         return cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR).shape[:2]
 
     assert size(64) == (36, 64)
@@ -520,6 +520,6 @@ def test_placeholder_never_draws_the_password(rig, monkeypatch):
     r.sync(1)
     drawn = []
     monkeypatch.setattr(cv2, "putText", lambda _frame, text, *_a, **_k: drawn.append(text))
-    asyncio.run(r.manager.snapshot(1))
+    assert asyncio.run(r.manager.snapshot(1)).live is False
     assert any("user:***@" in text for text in drawn)
     assert not any("pw-123" in text for text in drawn)

@@ -10,6 +10,7 @@ from app.main import create_app
 from app.migrate import upgrade
 from app.models import Device
 from app.streaming import DeviceStream
+from app.streaming.encoder import Image
 
 SHARED_RTSP_URL = "rtsp://viewer:shared-secret@shared.example:554/live"
 
@@ -24,6 +25,7 @@ class FakeStreams:
         self.reconnected: list[int] = []
         self.online: set[int] = set()
         self.without_source: set[int] = set()
+        self.disconnected: set[int] = set()
 
     def start(self): ...
 
@@ -72,7 +74,7 @@ class FakeStreams:
         )
 
     async def snapshot(self, device_id, width=None):
-        return f"jpeg {device_id} {width}".encode()
+        return Image(f"jpeg {device_id} {width}".encode(), live=device_id not in self.disconnected)
 
     async def mjpeg(self, device_id):
         yield b"--frame\r\n"
