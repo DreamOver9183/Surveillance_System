@@ -21,9 +21,17 @@ docker compose up --build -d
 | API 說明 | http://localhost:8000/docs |
 | MCP | http://localhost:8000/mcp/ |
 
-首次啟動全新的資料庫時會建立範例裝置。資料庫結構在每次啟動時自動升級；從舊版升級前，請先[備份](#備份與還原)。
+系統沒有登入功能，所有服務只接受本機連線，資料庫不對外開放。
 
-系統沒有登入功能，所有服務只接受本機連線。
+### 看到第一個畫面
+
+首次啟動全新的資料庫時會建立範例裝置，但在設定影像來源之前會顯示「連不上攝影機」。
+
+1. 開啟 http://localhost:3000/devices ，編輯範例裝置或新增攝影機。
+2. 在「RTSP 網址」填入攝影機的網址，例如 `rtsp://帳號:密碼@192.168.1.10:554/stream1`。實際路徑請查攝影機的說明書。
+3. 狀態選「啟用」並儲存，再到監看牆查看。
+
+影像由這台電腦上的程式提供時，主機名稱要寫 `host.docker.internal`，不能寫 `localhost`，因為後端在容器內執行。
 
 ## 設定
 
@@ -113,25 +121,41 @@ backend 程序的 CPU 用量（100% 代表用滿 1 個核心）。以記憶體�
 
 ## 維護
 
-### 備份與還原
+### 更新版本
 
-備份到目前資料夾的 `backup.dump`：
+先[備份](#備份與還原)，再執行：
 
 ```powershell
-docker compose exec db pg_dump -U postgres -d building_monitor -Fc -f /tmp/backup.dump
-docker compose cp db:/tmp/backup.dump backup.dump
+git pull
+docker compose up --build -d
 ```
 
-還原會以備份內容**取代**目前的裝置資料：
+裝置資料會保留，資料庫結構在啟動時自動升級。
+
+從重構前的版本更新時，`git pull` 會刪除當時一併納入版控的 `node_modules` 與 `.venv`。以 Docker 執行不受影響；要在本機開發前端時，請重新執行 `npm --prefix frontend ci`。
+
+### 備份與還原
+
+備份到 `backups/`，這個資料夾不會進入 git：
+
+```powershell
+New-Item -ItemType Directory -Force backups
+docker compose exec db pg_dump -U postgres -d building_monitor -Fc -f /tmp/backup.dump
+docker compose cp db:/tmp/backup.dump backups/backup.dump
+```
+
+還原會**刪除目前的資料庫**，再以備份內容重建。舊版的備份也適用，結構會在後端啟動時升級：
 
 ```powershell
 docker compose stop backend
-docker compose cp backup.dump db:/tmp/backup.dump
-docker compose exec db pg_restore -U postgres -d building_monitor --clean --if-exists /tmp/backup.dump
+docker compose cp backups/backup.dump db:/tmp/backup.dump
+docker compose exec db dropdb -U postgres building_monitor
+docker compose exec db createdb -U postgres building_monitor
+docker compose exec db pg_restore -U postgres -d building_monitor /tmp/backup.dump
 docker compose start backend
 ```
 
-備份檔含有 RTSP 密碼，請妥善保管。`docker compose down -v` 會刪除所有資料。
+備份檔含有 RTSP 密碼，請妥善保管，也不要放在 `backups/` 以外的專案資料夾。`docker compose down -v` 會刪除所有資料。
 
 ### 更改既有資料庫的密碼
 
