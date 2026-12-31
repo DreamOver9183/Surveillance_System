@@ -9,6 +9,7 @@ from app.database import SessionLocal, engine
 from app.main import create_app
 from app.migrate import upgrade
 from app.models import Device
+from app.streaming import DeviceStream
 
 SHARED_RTSP_URL = "rtsp://viewer:shared-secret@shared.example:554/live"
 
@@ -20,6 +21,9 @@ class FakeStreams:
         self.detecting: set[int] = set()
         self.synced: list[tuple[int, str]] = []
         self.removed: list[int] = []
+        self.reconnected: list[int] = []
+        self.online: set[int] = set()
+        self.without_source: set[int] = set()
 
     def start(self): ...
 
@@ -27,15 +31,25 @@ class FakeStreams:
 
     def sync(self, device):
         self.synced.append((device.id, device.status))
-        if device.status != "online":
+        if device.status == "online":
+            self.online.add(device.id)
+        else:
+            self.online.discard(device.id)
             self.detecting.discard(device.id)
 
     def remove(self, device_id):
         self.removed.append(device_id)
+        self.online.discard(device_id)
         self.detecting.discard(device_id)
 
-    def is_connected(self):
-        return True
+    def any_connected(self):
+        return bool(self.online)
+
+    def has_source(self, device_id):
+        return device_id not in self.without_source
+
+    def reconnect(self, device_id):
+        self.reconnected.append(device_id)
 
     def is_detection_enabled(self, device_id):
         return device_id in self.detecting
@@ -43,8 +57,25 @@ class FakeStreams:
     def set_detection_enabled(self, device_id, enabled):
         (self.detecting.add if enabled else self.detecting.discard)(device_id)
 
-    def latest_face_count(self):
-        return 2
+    def status(self, device_id):
+        connected = device_id in self.online
+        detecting = device_id in self.detecting
+        return DeviceStream(
+            connected=connected,
+            reason=None if connected else "not_online",
+            last_frame_at=1_700_000_000.0 if connected else None,
+            detecting=detecting,
+            face_count=2 if detecting else None,
+            detector_status="running" if detecting else "off",
+            detector_error=None,
+            stream_version="boot-1",
+        )
+
+    async def snapshot(self, device_id, width=None):
+        return f"jpeg {device_id} {width}".encode()
+
+    async def mjpeg(self, device_id):
+        yield b"--frame\r\n"
 
 
 @pytest.fixture(scope="session", autouse=True)

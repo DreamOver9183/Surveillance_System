@@ -40,9 +40,12 @@ def create_mcp(service_scope: Callable[[], AbstractContextManager[DeviceService]
 
     def describe(service: DeviceService, device) -> dict[str, Any]:
         runtime = service.runtime(device)
+        extra = (
+            "stream_connected", "available", "face_count", "reason", "detector_status", "detector_error"
+        )  # fmt: skip
         return {
             **service.to_read(device).model_dump(mode="json", exclude={"created_at", "updated_at"}),
-            **{key: runtime[key] for key in ("stream_connected", "available", "face_count")},
+            **{key: runtime[key] for key in extra},
         }
 
     @mcp.tool()

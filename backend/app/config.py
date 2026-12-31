@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     yolo_face_model_url: str = (
         "https://github.com/YapaLab/yolo-face/releases/download/1.0.0/yolov8n-face.pt"
     )
+    # 改用其他模型時須一併提供雜湊；設為空字串則略過驗證
+    yolo_face_model_sha256: str = "d545bf1add5aa736a4febac4f4f9245a6d596cd0fe70d5d57989fe0cb9e626ca"
+    # 偵測使用的 CPU 執行緒數
+    detection_threads: int = 2
     models_dir: Path = BACKEND_DIR / "models"
 
 

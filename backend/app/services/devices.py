@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, timezone
 from typing import Any
 
 from sqlalchemy import func, select
@@ -90,12 +90,18 @@ class DeviceService:
     def set_detection(self, device_id: int, enabled: bool) -> None:
         device = self.get(device_id)
         if enabled:
-            self.require_online(device)
+            self.require_stream(device)
         self.streams.set_detection_enabled(device_id, enabled)
 
-    def require_online(self, device: Device) -> None:
+    def reconnect(self, device_id: int) -> None:
+        self.require_stream(self.get(device_id))
+        self.streams.reconnect(device_id)
+
+    def require_stream(self, device: Device) -> None:
         if device.status != "online":
             raise DeviceUnavailable("此裝置目前不是 online 狀態，無法提供影像或偵測")
+        if not self.streams.has_source(device.id):
+            raise DeviceUnavailable("此裝置尚未設定影像來源，請先填寫 RTSP 網址")
 
     def _commit(self) -> None:
         try:
@@ -129,18 +135,25 @@ class DeviceService:
         )
 
     def runtime(self, device: Device) -> dict[str, Any]:
-        connected = self.streams.is_connected()
-        detecting = self.streams.is_detection_enabled(device.id)
+        stream = self.streams.status(device.id)
+        last_frame_at = stream.last_frame_at
         return {
             "id": device.id,
             "name": device.name,
             "status": device.status,
             "location": device.location,
             "ip_address": device.ip_address,
-            "stream_connected": connected,
-            "available": device.status == "online" and connected,
-            "face_detection_enabled": detecting,
-            "face_count": self.streams.latest_face_count() if detecting and connected else None,
+            # stream_connected 與 available 為既有欄位，供 MCP 用戶端使用
+            "stream_connected": stream.connected,
+            "available": device.status == "online" and stream.connected,
+            "face_detection_enabled": stream.detecting,
+            "face_count": stream.face_count,
+            "connected": stream.connected,
+            "reason": stream.reason,
+            "last_frame_at": last_frame_at and datetime.fromtimestamp(last_frame_at, timezone.utc),
+            "detector_status": stream.detector_status,
+            "detector_error": stream.detector_error,
+            "stream_version": stream.stream_version,
         }
 
     def summary(self, devices: list[Device] | None = None) -> dict[str, Any]:
@@ -149,7 +162,7 @@ class DeviceService:
         runtime = [self.runtime(device) for device in devices]
         available = [item for item in runtime if item["available"]]
         return {
-            "rtsp_connected": self.streams.is_connected(),
+            "rtsp_connected": any(item["connected"] for item in runtime),
             "rtsp_url": mask_rtsp_url(self.settings.camera_rtsp_url),
             "stream_fps": self.settings.camera_stream_fps,
             "total_devices": len(runtime),

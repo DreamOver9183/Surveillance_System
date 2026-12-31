@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager, contextmanager
 
 from fastapi import FastAPI, Request
@@ -21,7 +22,7 @@ from .errors import (
 from .mcp_app import create_mcp
 from .models import Device
 from .services.devices import DeviceService
-from .streaming import RtspFaceStreamService
+from .streaming import StreamManager
 
 _STATUS_CODES = {
     DeviceNotFound: 404,
@@ -47,7 +48,7 @@ def _handle_request_validation(_: Request, exc: RequestValidationError) -> JSONR
 
 def create_app(settings: Settings | None = None, stream_service=None) -> FastAPI:
     settings = settings or get_settings()
-    stream_service = stream_service or RtspFaceStreamService(settings)
+    stream_service = stream_service or StreamManager(settings)
 
     @contextmanager
     def service_scope():
@@ -61,14 +62,14 @@ def create_app(settings: Settings | None = None, stream_service=None) -> FastAPI
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         async with mcp.session_manager.run():
+            stream_service.start()
             with SessionLocal() as db:
                 for device in db.scalars(select(Device)):
                     stream_service.sync(device)
-            stream_service.start()
             try:
                 yield
             finally:
-                stream_service.stop()
+                await asyncio.to_thread(stream_service.stop)
 
     app = FastAPI(title="多媒體week6作業 API", version="3.0.0", docs_url=None, lifespan=lifespan)
     app.state.settings = settings

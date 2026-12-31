@@ -1,8 +1,9 @@
-import time
+from typing import Annotated
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import StreamingResponse
 
+from ..errors import DeviceUnavailable
 from .deps import Service
 
 router = APIRouter(prefix="/api/devices", tags=["streams"])
@@ -10,33 +11,32 @@ router = APIRouter(prefix="/api/devices", tags=["streams"])
 NO_CACHE = {"Cache-Control": "no-cache, no-store, must-revalidate"}
 
 
-def multipart_stream(streams, device_id: int):
-    last_version = -1
-    while True:
-        last_version = streams.wait_for_next_frame(last_version, timeout=1.0)
-        payload = streams.render_jpeg(device_id)
-        yield (
-            b"--frame\r\nContent-Type: image/jpeg\r\n"
-            + f"Content-Length: {len(payload)}\r\n\r\n".encode()
-            + payload
-            + b"\r\n"
-        )
-        time.sleep(1 / streams.stream_fps)
+def streamable_device(device_id: int, service: Service) -> int:
+    """同步的資料庫查詢放在執行緒池，影像本身由事件迴圈處理。"""
+    service.require_stream(service.get(device_id))
+    return device_id
+
+
+Streamable = Annotated[int, Depends(streamable_device)]
 
 
 @router.get("/{device_id}/stream")
-def stream_device_feed(device_id: int, service: Service):
-    service.require_online(service.get(device_id))
+async def stream_device_feed(device_id: Streamable, request: Request):
     return StreamingResponse(
-        multipart_stream(service.streams, device_id),
+        request.app.state.streams.mjpeg(device_id),
         media_type="multipart/x-mixed-replace; boundary=frame",
         headers=NO_CACHE,
     )
 
 
 @router.get("/{device_id}/snapshot")
-def snapshot_device_feed(device_id: int, service: Service):
-    service.require_online(service.get(device_id))
-    return Response(
-        service.streams.render_jpeg(device_id), media_type="image/jpeg", headers=NO_CACHE
-    )
+async def snapshot_device_feed(
+    device_id: Streamable,
+    request: Request,
+    width: Annotated[int | None, Query(ge=160, le=1280)] = None,
+):
+    try:
+        image = await request.app.state.streams.snapshot(device_id, width)
+    except LookupError:  # 檢查之後、取圖之前裝置剛好被停用
+        raise DeviceUnavailable("此裝置目前無法提供影像") from None
+    return Response(image, media_type="image/jpeg", headers=NO_CACHE)

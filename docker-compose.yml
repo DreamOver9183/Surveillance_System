@@ -25,9 +25,14 @@ services:
       PUBLIC_API_BASE_URL: http://localhost:8000
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    volumes:
+      # 人臉模型只下載一次；離線環境可手動放入（見 README）
+      - face_models:/app/models
     depends_on:
       db:
         condition: service_healthy
+    # 有人觀看時關閉最久約 6 秒；Docker 的預設寬限期因版本而異，因此明訂
+    stop_grace_period: 10s
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 5s
@@ -98,3 +103,4 @@ services:
 
 volumes:
   postgres_data:
+  face_models:

@@ -32,6 +32,13 @@ def delete_device(device_id: int, service: Service):
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@router.post("/{device_id}/reconnect", status_code=status.HTTP_202_ACCEPTED)
+def reconnect_device(device_id: int, service: Service):
+    """立即重試連線；已連線時不做任何事。"""
+    service.reconnect(device_id)
+    return {"device_id": device_id}
+
+
 @router.get("/{device_id}/face-detection", response_model=FaceDetectionState)
 def get_face_detection_state(device_id: int, service: Service):
     service.get(device_id)

@@ -58,6 +58,12 @@ class FaceDetectionState(BaseModel):
     enabled: bool
 
 
+StreamReason = Literal[
+    "not_online", "no_source", "connecting", "unreachable", "disconnected", "stalled", "error"
+]
+DetectorStatus = Literal["off", "loading", "running", "error"]
+
+
 class CameraRuntimeDevice(BaseModel):
     id: int
     name: str
@@ -67,7 +73,16 @@ class CameraRuntimeDevice(BaseModel):
     stream_connected: bool
     available: bool
     face_detection_enabled: bool
+    # 未啟用偵測、未連線或偵測失敗時為 null
     face_count: int | None
+    connected: bool
+    # 未連線的原因；連線中為 null
+    reason: StreamReason | None
+    last_frame_at: datetime | None
+    detector_status: DetectorStatus
+    detector_error: str | None
+    # 換來源或服務重啟後改變，前端據此重新建立 MJPEG 連線
+    stream_version: str
 
 
 class CameraSummaryResponse(BaseModel):

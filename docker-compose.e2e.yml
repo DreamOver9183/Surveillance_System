@@ -13,6 +13,8 @@ services:
     depends_on:
       rtsp-test:
         condition: service_healthy
+    volumes: !override
+      - e2e_models:/app/models
     ports: !override
       - "127.0.0.1:18000:8000"
 
@@ -68,3 +70,6 @@ services:
       interval: 5s
       timeout: 8s
       retries: 12
+
+volumes:
+  e2e_models:
